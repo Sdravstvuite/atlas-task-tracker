@@ -1,0 +1,68 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: atlas
+      POSTGRES_PASSWORD: atlas
+      POSTGRES_DB: atlas
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U atlas"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    build: ./backend
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg://atlas:atlas@db:5432/atlas
+      JWT_SECRET: ${JWT_SECRET:-dev-secret-change-me}
+      VAULT_MASTER_KEY: ${VAULT_MASTER_KEY}
+      CORS_ORIGINS: '["http://localhost:5173"]'
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@example.com}
+      ADMIN_NAME: ${ADMIN_NAME:-Admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin12345}
+      ATTACHMENTS_DIR: /data/attachments
+    ports:
+      - "8000:8000"
+    volumes:
+      - attachments:/data/attachments
+    # инициализация схемы + сид демо-данных при старте, затем запуск API
+    command: >
+      sh -c "python -m app.initdb &&
+             python -m app.seed &&
+             uvicorn app.main:app --host 0.0.0.0 --port 8000"
+
+  # MCP-сервер для ИИ (streamable-HTTP). Отдельный процесс, тот же образ.
+  mcp:
+    build: ./backend
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg://atlas:atlas@db:5432/atlas
+      JWT_SECRET: ${JWT_SECRET:-dev-secret-change-me}
+      # ВАЖНО: MCP-процесс НЕ получает VAULT_MASTER_KEY — у ИИ нет доступа к секретам.
+    ports:
+      # хост-порт 8100: 8765 попадает в зарезервированный Windows/WinNAT диапазон
+      - "8100:8765"
+    command: ["python", "-m", "app.mcp.server"]
+
+  frontend:
+    build: ./frontend
+    depends_on:
+      - backend
+    environment:
+      VITE_API_BASE: http://localhost:8000/api
+    ports:
+      - "5173:5173"
+
+volumes:
+  pgdata:
+  attachments:

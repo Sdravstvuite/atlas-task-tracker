@@ -1,0 +1,124 @@
+from __future__ import annotations
+
+from fastapi import HTTPException, status
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.core.deps import AuthPrincipal
+from app.models.project import Project, ProjectMember, ProjectMode, Status
+from app.schemas.project import ProjectCreate, ProjectUpdate
+
+# Простой режим — дружелюбные колонки без жаргона
+SIMPLE_STATUSES = [
+    ("To Do", 0, False),
+    ("В работе", 1, False),
+    ("Готово", 2, True),
+]
+# Профессиональный режим — расширенный набор
+PRO_STATUSES = [
+    ("Todo", 0, False),
+    ("In Progress", 1, False),
+    ("Blocked", 2, False),
+    ("Done", 3, True),
+]
+
+
+def visible_project_ids(db: Session, principal: AuthPrincipal) -> set[int] | None:
+    """ID проектов, видимых принципалу. None == все (админ/admin-токен)."""
+    if principal.can_write_all_tasks or principal.is_session and principal.user.is_admin:
+        return None
+    rows = db.scalars(
+        select(ProjectMember.project_id).where(ProjectMember.user_id == principal.user.id)
+    )
+    return set(rows)
+
+
+def list_projects(db: Session, principal: AuthPrincipal) -> list[Project]:
+    visible = visible_project_ids(db, principal)
+    stmt = select(Project).order_by(Project.key)
+    if visible is not None:
+        stmt = stmt.where(Project.id.in_(visible))
+    return list(db.scalars(stmt))
+
+
+def get_project(db: Session, project_id: int) -> Project:
+    project = db.get(Project, project_id)
+    if project is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Проект не найден")
+    return project
+
+
+def get_project_by_key(db: Session, key: str) -> Project:
+    project = db.scalar(select(Project).where(Project.key == key.upper()))
+    if project is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Проект '{key}' не найден")
+    return project
+
+
+def resolve_status(db: Session, project_id: int, name_or_id: str | int) -> Status:
+    """Найти колонку проекта по имени (регистронезависимо, Unicode) или id."""
+    s = str(name_or_id).strip()
+    if s.isdigit():
+        st = db.get(Status, int(s))
+        if st and st.project_id == project_id:
+            return st
+    # Сравнение в Python: SQL lower() не понижает кириллицу в SQLite.
+    cols = list(db.scalars(select(Status).where(Status.project_id == project_id)))
+    for st in cols:
+        if st.name == s:
+            return st
+    for st in cols:
+        if st.name.casefold() == s.casefold():
+            return st
+    raise HTTPException(status.HTTP_400_BAD_REQUEST, f"Статус '{name_or_id}' не найден в проекте")
+
+
+def create_project(db: Session, data: ProjectCreate) -> Project:
+    if db.scalar(select(Project).where(Project.key == data.key.upper())):
+        raise HTTPException(status.HTTP_409_CONFLICT, "Проект с таким ключом уже есть")
+    project = Project(key=data.key.upper(), name=data.name, description=data.description, mode=data.mode)
+    columns = SIMPLE_STATUSES if data.mode == ProjectMode.simple else PRO_STATUSES
+    for name, order, is_done in columns:
+        project.statuses.append(Status(name=name, order=order, is_done=is_done))
+    db.add(project)
+    db.flush()
+    return project
+
+
+def update_project(db: Session, project_id: int, data: ProjectUpdate) -> Project:
+    project = get_project(db, project_id)
+    if data.name is not None:
+        project.name = data.name
+    if data.description is not None:
+        project.description = data.description
+    if data.mode is not None:
+        project.mode = data.mode  # переключение режима не трогает данные, только UI-профиль
+    db.flush()
+    return project
+
+
+def list_members(db: Session, project_id: int):
+    from app.models.user import User
+
+    get_project(db, project_id)
+    return list(
+        db.scalars(
+            select(User)
+            .join(ProjectMember, ProjectMember.user_id == User.id)
+            .where(ProjectMember.project_id == project_id)
+            .order_by(User.name)
+        )
+    )
+
+
+def add_member(db: Session, project_id: int, user_id: int) -> None:
+    get_project(db, project_id)
+    exists = db.scalar(
+        select(ProjectMember).where(
+            ProjectMember.project_id == project_id, ProjectMember.user_id == user_id
+        )
+    )
+    if exists:
+        return
+    db.add(ProjectMember(project_id=project_id, user_id=user_id))
+    db.flush()

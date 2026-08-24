@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "atlas-tasks": {
+      "type": "http",
+      "url": "${ATLAS_MCP_URL:-http://localhost:8100/mcp}",
+      "headers": {
+        "Authorization": "Bearer ${ATLAS_TOKEN}"
+      }
+    }
+  }
+}

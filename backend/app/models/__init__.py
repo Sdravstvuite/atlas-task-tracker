@@ -1,0 +1,60 @@
+"""Импорт всех моделей, чтобы Base.metadata знала о таблицах."""
+
+from app.models.activity import Activity, ActivityKind
+from app.models.attachment import Attachment
+from app.models.comment import Comment
+from app.models.milestone import Milestone
+from app.models.notification import Notification, NotificationKind
+from app.models.project import Project, ProjectMember, ProjectMode, Status
+from app.models.task import (
+    Label,
+    Priority,
+    RelationType,
+    Task,
+    TaskDependency,
+    TaskRelation,
+    TaskType,
+    task_labels,
+)
+from app.models.token import ApiToken, TokenScope
+from app.models.user import User, UserRole
+from app.models.vault import (
+    AccessPermission,
+    Credential,
+    ProjectResource,
+    Resource,
+    ResourceAccess,
+    ResourceType,
+)
+
+__all__ = [
+    "User",
+    "UserRole",
+    "ApiToken",
+    "TokenScope",
+    "Project",
+    "ProjectMember",
+    "ProjectMode",
+    "Status",
+    "Task",
+    "TaskDependency",
+    "TaskRelation",
+    "RelationType",
+    "TaskType",
+    "Label",
+    "task_labels",
+    "Priority",
+    "Activity",
+    "ActivityKind",
+    "Attachment",
+    "Comment",
+    "Notification",
+    "NotificationKind",
+    "Milestone",
+    "Resource",
+    "ResourceType",
+    "Credential",
+    "ProjectResource",
+    "ResourceAccess",
+    "AccessPermission",
+]

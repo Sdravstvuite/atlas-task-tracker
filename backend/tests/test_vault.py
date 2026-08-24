@@ -1,0 +1,90 @@
+from __future__ import annotations
+
+from app.models.user import UserRole
+
+
+def _admin_and_token(client, make_user, login, db):
+    from app.models.user import User
+    from app.schemas.token import TokenCreate, TokenScope
+    from app.services import tokens as tokens_svc
+
+    admin = make_user("admin@example.com", "Админ", UserRole.admin)
+    admin_h = login("admin@example.com")
+    # admin-scope токен — даже он не должен пускать в Vault
+    _, admin_token = tokens_svc.create_token(
+        db, db.get(User, admin["id"]), TokenCreate(name="a", scope=TokenScope.admin)
+    )
+    db.commit()
+    return admin, admin_h, {"Authorization": f"Bearer {admin_token}"}
+
+
+def test_api_token_forbidden_in_vault(client, make_user, login, db):
+    """Ключевая граница: любой API-токен (даже admin-scope) получает 403 в Vault."""
+    _admin, admin_h, token_h = _admin_and_token(client, make_user, login, db)
+
+    # создать ресурс сессией админа — ок
+    r = client.post("/api/vault/resources", headers=admin_h,
+                    json={"type": "server", "name": "prod-1"})
+    assert r.status_code == 201, r.text
+    rid = r.json()["id"]
+
+    # тот же admin-scope API-ТОКЕН — 403 на всех vault-эндпоинтах
+    assert client.get("/api/vault/resources", headers=token_h).status_code == 403
+    assert client.get(f"/api/vault/resources/{rid}", headers=token_h).status_code == 403
+    assert client.post(f"/api/vault/resources/{rid}/credentials", headers=token_h,
+                       json={"label": "x", "secret": {"p": "1"}}).status_code == 403
+
+
+def test_encrypt_roundtrip_and_reveal(client, make_user, login, db):
+    _admin, admin_h, _token_h = _admin_and_token(client, make_user, login, db)
+    rid = client.post("/api/vault/resources", headers=admin_h,
+                      json={"type": "server", "name": "prod-1"}).json()["id"]
+
+    secret = {"host": "10.0.0.5", "user": "root", "password": "s3cr3t", "ssh_key": "AAAA"}
+    cred = client.post(f"/api/vault/resources/{rid}/credentials", headers=admin_h,
+                       json={"label": "root SSH", "secret": secret})
+    assert cred.status_code == 201
+    cid = cred.json()["id"]
+    # в метаданных секрета нет
+    assert "secret" not in cred.json()
+
+    # проверим, что в БД лежит зашифрованное, а не открытый текст
+    from app.models.vault import Credential
+    row = db.get(Credential, cid)
+    assert "s3cr3t" not in row.encrypted_payload
+    assert "password" not in row.encrypted_payload
+
+    # reveal под сессией админа возвращает исходный секрет
+    rev = client.get(f"/api/vault/credentials/{cid}/reveal", headers=admin_h)
+    assert rev.status_code == 200
+    assert rev.json()["secret"] == secret
+
+
+def test_member_access_by_grant(client, make_user, login, db):
+    _admin, admin_h, _token_h = _admin_and_token(client, make_user, login, db)
+    member = make_user("bob@example.com", "Боб")
+    member_h = login("bob@example.com")
+
+    rid = client.post("/api/vault/resources", headers=admin_h,
+                      json={"type": "domain", "name": "example.com"}).json()["id"]
+    cid = client.post(f"/api/vault/resources/{rid}/credentials", headers=admin_h,
+                      json={"label": "registrar", "secret": {"login": "a", "password": "b"}}).json()["id"]
+
+    # без гранта — не видит ресурс и не может раскрыть секрет
+    assert client.get(f"/api/vault/resources/{rid}", headers=member_h).status_code == 403
+    assert client.get(f"/api/vault/credentials/{cid}/reveal", headers=member_h).status_code == 403
+    assert client.get("/api/vault/resources", headers=member_h).json() == []
+
+    # админ выдаёт грант read
+    g = client.post(f"/api/access/resources/{rid}/grants", headers=admin_h,
+                    json={"user_id": member["id"], "permission": "read"})
+    assert g.status_code == 201
+
+    # теперь видит и раскрывает
+    assert client.get(f"/api/vault/resources/{rid}", headers=member_h).status_code == 200
+    rev = client.get(f"/api/vault/credentials/{cid}/reveal", headers=member_h)
+    assert rev.status_code == 200 and rev.json()["secret"]["login"] == "a"
+
+    # member не может выдавать гранты (не админ)
+    assert client.post(f"/api/access/resources/{rid}/grants", headers=member_h,
+                       json={"user_id": member["id"], "permission": "manage"}).status_code == 403
