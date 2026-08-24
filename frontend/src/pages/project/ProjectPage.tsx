@@ -36,6 +36,9 @@ export default function ProjectPage() {
           <NavLink to={`/projects/${project.key}/access`} className="tab">
             Доступы
           </NavLink>
+          <NavLink to={`/projects/${project.key}/docs`} className="tab">
+            Документы
+          </NavLink>
           <NavLink to={`/projects/${project.key}/settings`} className="tab">
             Настройки
           </NavLink>

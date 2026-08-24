@@ -3,6 +3,7 @@
 from app.models.activity import Activity, ActivityKind
 from app.models.attachment import Attachment
 from app.models.comment import Comment
+from app.models.doc import Doc, DocLink
 from app.models.milestone import Milestone
 from app.models.notification import Notification, NotificationKind
 from app.models.project import Project, ProjectMember, ProjectMode, Status
@@ -57,4 +58,6 @@ __all__ = [
     "ProjectResource",
     "ResourceAccess",
     "AccessPermission",
+    "Doc",
+    "DocLink",
 ]

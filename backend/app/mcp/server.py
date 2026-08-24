@@ -16,6 +16,7 @@ from app.core.config import settings
 from app.mcp.auth import mcp_session, reset_current_token, set_current_token
 from app.models.task import Priority, TaskType
 from app.schemas.task import TaskCreate, TaskUpdate
+from app.services import docs as docs_svc
 from app.services import projects as projects_svc
 from app.services import tasks as tasks_svc
 from app.services.serialize import compact_lines
@@ -447,6 +448,74 @@ def get_task_activity(ref: str, limit: int = 20) -> str:
             when = a.created_at.strftime("%Y-%m-%d %H:%M")
             out.append(f"{when} · {who} · {a.kind.value}: {a.detail}")
         return "\n".join(out)
+
+
+@mcp.tool()
+def list_docs(project: str | None = None) -> str:
+    """Оглавление документации: только id + заголовок (+ флаг «скрыто от ИИ» не показан —
+    такие документы в список вообще не попадают). project — ключ проекта (ATL);
+    без project — глобальные документы. Тело читай точечно через get_doc."""
+    with mcp_session() as (db, principal):
+        try:
+            project_id = projects_svc.get_project_by_key(db, project).id if project else None
+            docs_ = docs_svc.list_docs(db, principal, project_id)
+        except Exception as exc:
+            return f"Ошибка: {_detail(exc)}"
+        # глобальные (project_id is None) видны всем; скрытые от ИИ исключены
+        rows = [d for d in docs_ if not d.hidden_from_ai and (project or d.project_id is None or project_id)]
+        if project:
+            rows = [d for d in rows if d.project_id == project_id]
+        else:
+            rows = [d for d in rows if d.project_id is None]
+        if not rows:
+            return "нет документов"
+        return "\n".join(f"{d.id}: {d.title}" for d in rows)
+
+
+@mcp.tool()
+def search_docs(query: str, project: str | None = None) -> str:
+    """Полнотекстовый поиск по документации. Возвращает сниппеты, НЕ целые документы.
+    Документы с пометкой «скрыто от ИИ» и блоки :::ai-hide в выдачу не попадают.
+    Найдя нужный, открой его через get_doc(id)."""
+    with mcp_session() as (db, principal):
+        try:
+            project_id = projects_svc.get_project_by_key(db, project).id if project else None
+            hits = docs_svc.search_docs(db, principal, query, project_id)
+        except Exception as exc:
+            return f"Ошибка: {_detail(exc)}"
+        # страховка: исключаем hidden_from_ai даже если попали в индекс
+        visible = []
+        for h in hits:
+            d = _get_doc_raw(db, principal, h["id"])
+            if d is not None and not d.hidden_from_ai:
+                visible.append(h)
+        if not visible:
+            return "ничего не найдено"
+        return "\n---\n".join(f"[{h['id']}] {h['title']}\n{h['snippet'][:300]}" for h in visible)
+
+
+def _get_doc_raw(db, principal, doc_id):
+    from app.models.doc import Doc
+
+    d = db.get(Doc, doc_id)
+    return d
+
+
+@mcp.tool()
+def get_doc(doc_id: int) -> str:
+    """Тело одного документа (markdown). Блоки :::ai-hide вырезаны — их содержимое
+    недоступно ИИ by design. Ссылки [[task:ATL-42]] / [[vault:имя]] указывают на задачи
+    и ресурсы доступов (без секретов)."""
+    with mcp_session() as (db, principal):
+        try:
+            d = docs_svc.get_doc(db, principal, doc_id)
+        except Exception as exc:
+            return f"Ошибка: {_detail(exc)}"
+        if d.hidden_from_ai:
+            return "Документ скрыт от ИИ."
+        links = ", ".join(f"[[{l['kind']}:{l['target']}]]" for l in docs_svc.links_of(db, d)) or "—"
+        body = docs_svc.ai_safe_body(d.body)
+        return f"{d.title}\n\n{body}\n\nссылки: {links}"
 
 
 # --- ASGI middleware: Bearer -> ContextVar ----------------------------------

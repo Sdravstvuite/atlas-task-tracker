@@ -7,6 +7,7 @@ import HomePage from "./pages/HomePage";
 import MyWorkPage from "./pages/MyWorkPage";
 import InboxPage from "./pages/InboxPage";
 import VaultPage from "./pages/VaultPage";
+import DocsPage from "./pages/DocsPage";
 import AdminPage from "./pages/AdminPage";
 import TokensPage from "./pages/TokensPage";
 import ProjectPage from "./pages/project/ProjectPage";
@@ -15,6 +16,7 @@ import MilestonesTab from "./pages/project/MilestonesTab";
 import MembersTab from "./pages/project/MembersTab";
 import AccessTab from "./pages/project/AccessTab";
 import SettingsTab from "./pages/project/SettingsTab";
+import DocsTab from "./pages/project/DocsTab";
 
 export default function App() {
   const { user, loading, backendDown, retry } = useAuth();
@@ -36,12 +38,14 @@ export default function App() {
         <Route path="/projects" element={<HomePage />} />
         <Route path="/my" element={<MyWorkPage />} />
         <Route path="/inbox" element={<InboxPage />} />
+        <Route path="/docs" element={<DocsPage />} />
 
         <Route path="/projects/:key" element={<ProjectPage />}>
           <Route index element={<BoardTab />} />
           <Route path="milestones" element={<MilestonesTab />} />
           <Route path="members" element={<MembersTab />} />
           <Route path="access" element={<AccessTab />} />
+          <Route path="docs" element={<DocsTab />} />
           <Route path="settings" element={<SettingsTab />} />
         </Route>
 
