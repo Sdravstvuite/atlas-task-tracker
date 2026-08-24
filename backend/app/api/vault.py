@@ -14,6 +14,7 @@ from app.schemas.vault import (
     CredentialCreate,
     CredentialMeta,
     CredentialReveal,
+    CredentialUpdate,
     ProjectLinkIn,
     ResourceCreate,
     ResourceOut,
@@ -84,6 +85,36 @@ def reveal_credential(
         created_at=cred.created_at,
         secret=secret,
     )
+
+
+@router.patch("/credentials/{credential_id}", response_model=CredentialMeta)
+def update_credential(
+    credential_id: int,
+    data: CredentialUpdate,
+    _: AuthPrincipal = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> CredentialMeta:
+    return CredentialMeta.model_validate(
+        vault_svc.update_credential(db, credential_id, data.label, data.secret)
+    )
+
+
+@router.delete("/credentials/{credential_id}", status_code=204)
+def delete_credential(
+    credential_id: int,
+    _: AuthPrincipal = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> None:
+    vault_svc.delete_credential(db, credential_id)
+
+
+@router.delete("/resources/{resource_id}", status_code=204)
+def delete_resource(
+    resource_id: int,
+    _: AuthPrincipal = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> None:
+    vault_svc.delete_resource(db, resource_id)
 
 
 @router.post("/resources/{resource_id}/link", status_code=204)

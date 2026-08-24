@@ -31,6 +31,13 @@ class CredentialCreate(BaseModel):
     secret: dict
 
 
+class CredentialUpdate(BaseModel):
+    """Частичное обновление секрета: метка и/или payload (payload перешифровывается)."""
+
+    label: str | None = None
+    secret: dict | None = None
+
+
 class CredentialMeta(BaseModel):
     """Метаданные секрета БЕЗ раскрытия payload."""
 

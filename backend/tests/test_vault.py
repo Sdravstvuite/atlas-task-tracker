@@ -88,3 +88,33 @@ def test_member_access_by_grant(client, make_user, login, db):
     # member не может выдавать гранты (не админ)
     assert client.post(f"/api/access/resources/{rid}/grants", headers=member_h,
                        json={"user_id": member["id"], "permission": "manage"}).status_code == 403
+
+
+def test_update_and_delete(client, make_user, login, db):
+    _admin, admin_h, token_h = _admin_and_token(client, make_user, login, db)
+    rid = client.post("/api/vault/resources", headers=admin_h,
+                      json={"type": "server", "name": "tmp-1"}).json()["id"]
+    cid = client.post(f"/api/vault/resources/{rid}/credentials", headers=admin_h,
+                      json={"label": "ssh", "secret": {"user": "root", "password": "old"}}).json()["id"]
+
+    # PATCH секрета: перешифровка payload
+    r = client.patch(f"/api/vault/credentials/{cid}", headers=admin_h,
+                     json={"secret": {"user": "root", "password": "new"}})
+    assert r.status_code == 200
+    assert client.get(f"/api/vault/credentials/{cid}/reveal", headers=admin_h).json()["secret"]["password"] == "new"
+    # PATCH только метки
+    assert client.patch(f"/api/vault/credentials/{cid}", headers=admin_h,
+                        json={"label": "ssh-2"}).status_code == 200
+
+    # DELETE: API-токен 403, сессия админа — ок
+    assert client.delete(f"/api/vault/credentials/{cid}", headers=token_h).status_code == 403
+    assert client.delete(f"/api/vault/credentials/{cid}", headers=admin_h).status_code == 204
+
+    # DELETE ресурса каскадно уносит секреты и гранты
+    client.post(f"/api/vault/resources/{rid}/credentials", headers=admin_h,
+                json={"label": "x", "secret": {"p": "1"}})
+    assert client.delete(f"/api/vault/resources/{rid}", headers=token_h).status_code == 403
+    assert client.delete(f"/api/vault/resources/{rid}", headers=admin_h).status_code == 204
+    assert client.get(f"/api/vault/resources/{rid}", headers=admin_h).status_code == 404
+    from app.models.vault import Credential
+    assert db.query(Credential).filter_by(resource_id=rid).count() == 0

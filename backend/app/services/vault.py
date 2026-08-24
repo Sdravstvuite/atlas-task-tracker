@@ -102,6 +102,37 @@ def reveal_credential(db: Session, user: User, credential_id: int) -> tuple[Cred
     return cred, secret
 
 
+def update_credential(db: Session, credential_id: int, label: str | None, secret: dict | None) -> Credential:
+    """Заменить метку и/или payload секрета (шифруем новый payload заново)."""
+    cred = db.get(Credential, credential_id)
+    if cred is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Секрет не найден")
+    if label is not None:
+        cred.label = label
+    if secret is not None:
+        cred.encrypted_payload = crypto.encrypt_json(secret)
+    db.flush()
+    return cred
+
+
+def delete_credential(db: Session, credential_id: int) -> None:
+    cred = db.get(Credential, credential_id)
+    if cred is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Секрет не найден")
+    db.delete(cred)
+    db.flush()
+
+
+def delete_resource(db: Session, resource_id: int) -> None:
+    resource = db.get(Resource, resource_id)
+    if resource is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Ресурс не найден")
+    # гранты, секреты и связи с проектами каскадируются (ondelete=CASCADE / delete-orphan);
+    # дочерние ресурсы отвязываются (parent_id → SET NULL)
+    db.delete(resource)
+    db.flush()
+
+
 # --- гранты доступа (только админ вызывает через роутер) ---------------------
 def grant_access(db: Session, resource_id: int, user_id: int, permission: AccessPermission) -> ResourceAccess:
     if db.get(Resource, resource_id) is None:
