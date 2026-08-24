@@ -97,6 +97,7 @@ class TaskOut(BaseModel):
     blocks: list[str]  # refs задач, которые блокирует эта
     blocked_by: list[str]  # refs задач, блокирующих эту
     relations: list["RelationRef"]
+    mentioned_in_docs: list[str] = []  # названия документов, где есть [[task:REF]]
     created_at: datetime
     updated_at: datetime
 

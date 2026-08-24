@@ -445,6 +445,19 @@ export default function TaskModal({
           </>
         )}
 
+        {(task.mentioned_in_docs?.length ?? 0) > 0 && (
+          <>
+            <label>Упомянута в документах</label>
+            <div className="row wrap gap">
+              {task.mentioned_in_docs!.map((t, i) => (
+                <span key={i} className="chip">
+                  📄 {t}
+                </span>
+              ))}
+            </div>
+          </>
+        )}
+
         <label>Вложения</label>
         {(attachments ?? []).map((a) => (
           <div key={a.id} className="row between attach-row">

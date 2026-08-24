@@ -74,6 +74,7 @@ export interface Task {
   blocks: string[];
   blocked_by: string[];
   relations: Relation[];
+  mentioned_in_docs?: string[];
   created_at: string;
   updated_at: string;
 }

@@ -5,11 +5,12 @@ API-токен (ИИ) получает здесь 403 — это и есть г�
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.core.db import get_db
 from app.core.deps import AuthPrincipal, require_admin, require_session
+from app.models.vault import Credential
 from app.schemas.vault import (
     CredentialCreate,
     CredentialMeta,
@@ -53,9 +54,12 @@ def get_resource(
 def add_credential(
     resource_id: int,
     data: CredentialCreate,
-    _: AuthPrincipal = Depends(require_admin),
+    principal: AuthPrincipal = Depends(require_session),
     db: Session = Depends(get_db),
 ) -> CredentialMeta:
+    # админ или manage-грант на ресурс
+    if not vault_svc.can_manage(db, principal.user, resource_id):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Нужны права manage или роль администратора")
     return CredentialMeta.model_validate(vault_svc.add_credential(db, resource_id, data))
 
 
@@ -91,9 +95,14 @@ def reveal_credential(
 def update_credential(
     credential_id: int,
     data: CredentialUpdate,
-    _: AuthPrincipal = Depends(require_admin),
+    principal: AuthPrincipal = Depends(require_session),
     db: Session = Depends(get_db),
 ) -> CredentialMeta:
+    cred = db.get(Credential, credential_id)
+    if cred is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Секрет не найден")
+    if not vault_svc.can_manage(db, principal.user, cred.resource_id):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Нужны права manage или роль администратора")
     return CredentialMeta.model_validate(
         vault_svc.update_credential(db, credential_id, data.label, data.secret)
     )
@@ -102,9 +111,14 @@ def update_credential(
 @router.delete("/credentials/{credential_id}", status_code=204)
 def delete_credential(
     credential_id: int,
-    _: AuthPrincipal = Depends(require_admin),
+    principal: AuthPrincipal = Depends(require_session),
     db: Session = Depends(get_db),
 ) -> None:
+    cred = db.get(Credential, credential_id)
+    if cred is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Секрет не найден")
+    if not vault_svc.can_manage(db, principal.user, cred.resource_id):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Нужны права manage или роль администратора")
     vault_svc.delete_credential(db, credential_id)
 
 
@@ -114,6 +128,7 @@ def delete_resource(
     _: AuthPrincipal = Depends(require_admin),
     db: Session = Depends(get_db),
 ) -> None:
+    # удаление ресурса целиком — только админ (manage недостаточно)
     vault_svc.delete_resource(db, resource_id)
 
 

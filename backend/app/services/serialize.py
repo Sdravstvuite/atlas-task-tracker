@@ -8,6 +8,21 @@ from app.services import tasks as tasks_svc
 from sqlalchemy.orm import Session
 
 
+def doc_backlinks(db: Session, task_ref: str) -> list[str]:
+    """Названия документов, ссылающихся на задачу ([[task:REF]])."""
+    from app.models.doc import Doc, DocLink
+    from sqlalchemy import select
+
+    link_ids = db.scalars(
+        select(DocLink.doc_id).where(DocLink.kind == "task", DocLink.target.ilike(task_ref))
+    )
+    ids = list(link_ids)
+    if not ids:
+        return []
+    docs = db.scalars(select(Doc).where(Doc.id.in_(ids)))
+    return [d.title for d in docs]
+
+
 def build_task_out(db: Session, task: Task) -> TaskOut:
     blocks, blocked_by = tasks_svc.dependency_refs(db, task)
     parent_ref = tasks_svc.task_ref(task.parent) if task.parent else None
@@ -36,6 +51,7 @@ def build_task_out(db: Session, task: Task) -> TaskOut:
         blocks=blocks,
         blocked_by=blocked_by,
         relations=[RelationRef(**r) for r in tasks_svc.relation_refs(db, task)],
+        mentioned_in_docs=doc_backlinks(db, tasks_svc.task_ref(task)),
         created_at=task.created_at,
         updated_at=task.updated_at,
     )

@@ -104,7 +104,15 @@ export function DocsRoot({ projectId }: { projectId?: number }) {
 
       <div className="docs-main card">
         {openId == null && <div className="muted center">Выбери документ слева или создай новый (+).</div>}
-        {doc && <DocEditor doc={doc} isAdmin={isAdmin} onChanged={invalidate} onOpenTask={(ref) => navigate("/my", { state: { openRef: ref } })} />}
+        {doc && (
+          <DocEditor
+            doc={doc}
+            isAdmin={isAdmin}
+            onChanged={invalidate}
+            onOpenTask={(ref) => navigate("/my", { state: { openRef: ref } })}
+            onOpenVault={(name) => navigate("/vault", { state: { highlightResource: name } })}
+          />
+        )}
       </div>
     </div>
   );
@@ -171,11 +179,13 @@ function DocEditor({
   isAdmin,
   onChanged,
   onOpenTask,
+  onOpenVault,
 }: {
   doc: DocFullT;
   isAdmin: boolean;
   onChanged: () => void;
   onOpenTask: (ref: string) => void;
+  onOpenVault: (name: string) => void;
 }) {
   const qc = useQueryClient();
   const [editing, setEditing] = useState(false);
@@ -250,6 +260,35 @@ function DocEditor({
 
       {editing ? (
         <>
+          <div className="row gap" style={{ marginBottom: 4 }}>
+            <button
+              className="btn ghost xs"
+              title="Скрыть выделенный/следующий текст от ИИ"
+              onClick={() => setBody((b) => `${b}${b && !b.endsWith("\n") ? "\n" : ""}:::ai-hide\nскрытый текст\n:::\n`)}
+            >
+              🙈 скрыть от ИИ
+            </button>
+            <button
+              className="btn ghost xs"
+              title="Ссылка на задачу"
+              onClick={() => {
+                const ref = window.prompt("Ref задачи (например ATL-42):");
+                if (ref) setBody((b) => `${b}[[task:${ref.trim()}]] `);
+              }}
+            >
+              🗂 задача
+            </button>
+            <button
+              className="btn ghost xs"
+              title="Ссылка на ресурс Vault"
+              onClick={() => {
+                const name = window.prompt("Имя ресурса доступов:");
+                if (name) setBody((b) => `${b}[[vault:${name.trim()}]] `);
+              }}
+            >
+              🔐 ресурс
+            </button>
+          </div>
           <textarea rows={18} value={body} onChange={(e) => setBody(e.target.value)} style={{ width: "100%" }} />
           <p className="muted small">
             Markdown. Ссылки: <code>[[task:ATL-42]]</code>, <code>[[vault:имя-ресурса]]</code>. Скрыть фрагмент от
@@ -276,8 +315,20 @@ function DocEditor({
                         <span
                           key={i}
                           className={`chip link`}
-                          onClick={() => kind.toLowerCase() === "task" && onOpenTask(target)}
-                          title={kind.toLowerCase() === "vault" ? "Ресурс в модуле доступов" : undefined}
+                          onClick={() =>
+                            kind.toLowerCase() === "task"
+                              ? onOpenTask(target)
+                              : kind.toLowerCase() === "vault"
+                                ? onOpenVault(target)
+                                : undefined
+                          }
+                          title={
+                            kind.toLowerCase() === "vault"
+                              ? "Открыть в модуле доступов"
+                              : kind.toLowerCase() === "doc"
+                                ? "Другой документ"
+                                : undefined
+                          }
                         >
                           {kind === "task" ? "🗂" : kind === "vault" ? "🔐" : "📄"} {target}
                         </span>

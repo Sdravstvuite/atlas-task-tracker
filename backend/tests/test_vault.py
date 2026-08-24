@@ -90,6 +90,43 @@ def test_member_access_by_grant(client, make_user, login, db):
                        json={"user_id": member["id"], "permission": "manage"}).status_code == 403
 
 
+def test_manage_grant_can_edit_credentials(client, make_user, login, db):
+    """manage-грант: добавление/правка/удаление секретов своего ресурса; read — нет."""
+    from app.models.user import UserRole
+
+    admin = make_user("admin2@example.com", "Админ2", UserRole.admin)
+    mgr = make_user("mgr@example.com", "Менеджер")
+    admin_h = login("admin2@example.com")
+    mgr_h = login("mgr@example.com")
+
+    rid = client.post("/api/vault/resources", headers=admin_h,
+                      json={"type": "server", "name": "mng-1"}).json()["id"]
+    cid = client.post(f"/api/vault/resources/{rid}/credentials", headers=admin_h,
+                      json={"label": "ssh", "secret": {"user": "root", "password": "a"}}).json()["id"]
+
+    # без гранта manage не может ни добавить, ни править
+    assert client.post(f"/api/vault/resources/{rid}/credentials", headers=mgr_h,
+                       json={"label": "x", "secret": {}}).status_code == 403
+    assert client.patch(f"/api/vault/credentials/{cid}", headers=mgr_h,
+                        json={"label": "y"}).status_code == 403
+
+    # read-грант тоже не даёт записи
+    client.post(f"/api/access/resources/{rid}/grants", headers=admin_h,
+                json={"user_id": mgr["id"], "permission": "read"})
+    assert client.patch(f"/api/vault/credentials/{cid}", headers=mgr_h,
+                        json={"label": "y"}).status_code == 403
+
+    # manage-грант: может всё с секретами ресурса, но не удалить сам ресурс
+    client.post(f"/api/access/resources/{rid}/grants", headers=admin_h,
+                json={"user_id": mgr["id"], "permission": "manage"})
+    assert client.post(f"/api/vault/resources/{rid}/credentials", headers=mgr_h,
+                       json={"label": "db", "secret": {"p": "1"}}).status_code == 201
+    assert client.patch(f"/api/vault/credentials/{cid}", headers=mgr_h,
+                        json={"secret": {"user": "root", "password": "b"}}).status_code == 200
+    assert client.delete(f"/api/vault/credentials/{cid}", headers=mgr_h).status_code == 204
+    assert client.delete(f"/api/vault/resources/{rid}", headers=mgr_h).status_code == 403
+
+
 def test_update_and_delete(client, make_user, login, db):
     _admin, admin_h, token_h = _admin_and_token(client, make_user, login, db)
     rid = client.post("/api/vault/resources", headers=admin_h,

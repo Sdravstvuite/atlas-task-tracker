@@ -219,7 +219,7 @@ def search_docs(
                 continue
             if project_id is not None and d.project_id != project_id:
                 continue
-            snippet = r.snippet.replace(":::ai-hide", "").replace(":::", "")
+            snippet = strip_ai_hidden(r.snippet.replace("<<", "").replace(">>", ""))
             results.append({"id": d.id, "title": d.title, "project_id": d.project_id, "snippet": snippet})
         return results
 
