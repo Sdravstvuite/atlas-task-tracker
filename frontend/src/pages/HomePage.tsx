@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
-import type { Project, Task } from "../api/types";
+import type { Project, ProjectStats, Task } from "../api/types";
 import { Loading } from "../components/QueryState";
 import NewProjectModal from "../components/NewProjectModal";
 
@@ -14,9 +14,14 @@ function today(): string {
 export default function HomePage() {
   const { user } = useAuth();
   const [creating, setCreating] = useState(false);
+  const [showArchive, setShowArchive] = useState(false);
   const { data: projects, isLoading } = useQuery({
     queryKey: ["projects"],
     queryFn: () => api<Project[]>("/projects"),
+  });
+  const { data: stats } = useQuery({
+    queryKey: ["project-stats"],
+    queryFn: () => api<Record<string, ProjectStats>>("/projects/stats"),
   });
   const { data: myTasks } = useQuery({
     queryKey: ["my-tasks", user?.id],
@@ -35,6 +40,34 @@ export default function HomePage() {
   }, [myTasks]);
 
   if (isLoading) return <Loading />;
+
+  const active = (projects ?? []).filter((p) => !p.is_archived);
+  const archived = (projects ?? []).filter((p) => p.is_archived);
+
+  const tile = (p: Project) => {
+    const s = stats?.[String(p.id)];
+    const pct = s && s.total ? Math.round((s.done / s.total) * 100) : 0;
+    return (
+      <Link key={p.id} to={`/projects/${p.key}`} className="project-tile">
+        <div className="row between">
+          <span className="proj-key big">{p.key}</span>
+          {!!s?.overdue && <span className="chip tiny warn">{s.overdue} просрочено</span>}
+        </div>
+        <div className="tile-name">{p.name}</div>
+        <div className="muted small">{p.description || "—"}</div>
+        {s && s.total > 0 && (
+          <>
+            <div className="tile-bar">
+              <div className="tile-bar-fill" style={{ width: `${pct}%` }} />
+            </div>
+            <div className="muted small">
+              {s.done} из {s.total} готово · {pct}%
+            </div>
+          </>
+        )}
+      </Link>
+    );
+  };
 
   return (
     <div className="page">
@@ -64,17 +97,18 @@ export default function HomePage() {
         )}
       </div>
       <div className="project-grid">
-        {(projects ?? []).map((p) => (
-          <Link key={p.id} to={`/projects/${p.key}`} className="project-tile">
-            <div className="row between">
-              <span className="proj-key big">{p.key}</span>
-            </div>
-            <div className="tile-name">{p.name}</div>
-            <div className="muted small">{p.description || "—"}</div>
-          </Link>
-        ))}
-        {projects?.length === 0 && <div className="muted">Проектов нет.</div>}
+        {active.map(tile)}
+        {active.length === 0 && <div className="muted">Проектов нет.</div>}
       </div>
+
+      {archived.length > 0 && (
+        <div className="tpl-section">
+          <button className="btn ghost xs" onClick={() => setShowArchive((v) => !v)}>
+            {showArchive ? "Скрыть архив" : `Архив (${archived.length})`}
+          </button>
+          {showArchive && <div className="project-grid archived">{archived.map(tile)}</div>}
+        </div>
+      )}
 
       {creating && <NewProjectModal onClose={() => setCreating(false)} />}
     </div>

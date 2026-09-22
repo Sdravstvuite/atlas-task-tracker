@@ -41,6 +41,8 @@ class Project(Base):
         default=ProjectMode.simple,
         server_default="simple",
     )
+    # завершённый/замороженный проект: прячется из списков, данные остаются
+    is_archived: Mapped[bool] = mapped_column(default=False, server_default="false")
     # счётчик номеров задач в проекте (ATL-1, ATL-2, ...)
     task_seq: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

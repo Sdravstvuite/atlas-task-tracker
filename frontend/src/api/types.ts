@@ -43,6 +43,7 @@ export interface Project {
   name: string;
   description: string;
   mode: ProjectMode;
+  is_archived: boolean;
   created_at: string;
   statuses: StatusCol[];
 }
@@ -243,4 +244,10 @@ export interface RoleGrant {
   project_id: number;
   role: ProjectRole | null;
   permission: Permission;
+}
+
+export interface ProjectStats {
+  total: number;
+  done: number;
+  overdue: number;
 }

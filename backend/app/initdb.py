@@ -22,6 +22,7 @@ _ENSURE_COLUMNS = [
     "ALTER TABLE tasks ADD COLUMN IF NOT EXISTS estimate DOUBLE PRECISION",
     "ALTER TABLE projects ADD COLUMN IF NOT EXISTS mode VARCHAR(16) DEFAULT 'simple'",
     "ALTER TABLE project_members ADD COLUMN IF NOT EXISTS role VARCHAR(16) DEFAULT 'member'",
+    "ALTER TABLE projects ADD COLUMN IF NOT EXISTS is_archived BOOLEAN DEFAULT FALSE",
 ]
 
 # DDL, который нельзя выразить через create_all (генерируемые колонки/индексы)

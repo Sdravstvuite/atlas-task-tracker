@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from fastapi import HTTPException, status
-from sqlalchemy import func, select
+from sqlalchemy import case, delete, func, select
 from sqlalchemy.orm import Session
 
 from app.core.deps import AuthPrincipal
@@ -39,6 +39,44 @@ def list_projects(db: Session, principal: AuthPrincipal) -> list[Project]:
     if visible is not None:
         stmt = stmt.where(Project.id.in_(visible))
     return list(db.scalars(stmt))
+
+
+def project_stats(db: Session, principal: AuthPrincipal) -> dict[int, dict]:
+    """Сводка по каждому видимому проекту: всего / сделано / просрочено.
+
+    Считается одним запросом — на главной проектов-заказов бывает много.
+    """
+    from datetime import date
+
+    from app.models.task import Task
+
+    today = date.today()
+    stmt = (
+        select(
+            Task.project_id,
+            func.count(Task.id),
+            func.sum(case((Status.is_done.is_(True), 1), else_=0)),
+            func.sum(
+                case(
+                    (
+                        (Status.is_done.is_(False)) & (Task.due_date.is_not(None))
+                        & (Task.due_date < today),
+                        1,
+                    ),
+                    else_=0,
+                )
+            ),
+        )
+        .join(Status, Task.status_id == Status.id)
+        .group_by(Task.project_id)
+    )
+    visible = visible_project_ids(db, principal)
+    if visible is not None:
+        stmt = stmt.where(Task.project_id.in_(visible or {-1}))
+    return {
+        pid: {"total": total or 0, "done": done or 0, "overdue": overdue or 0}
+        for pid, total, done, overdue in db.execute(stmt).all()
+    }
 
 
 def get_project(db: Session, project_id: int) -> Project:
@@ -93,8 +131,25 @@ def update_project(db: Session, project_id: int, data: ProjectUpdate) -> Project
         project.description = data.description
     if data.mode is not None:
         project.mode = data.mode  # переключение режима не трогает данные, только UI-профиль
+    if data.is_archived is not None:
+        project.is_archived = data.is_archived
     db.flush()
     return project
+
+
+def delete_project(db: Session, project_id: int) -> None:
+    """Удалить проект со всем содержимым. Необратимо — обычно нужен архив.
+
+    Задачи удаляются явно: statuses ссылаются на них через RESTRICT, и при
+    каскадном удалении проекта порядок в БД не гарантирован.
+    """
+    from app.models.task import Task
+
+    project = get_project(db, project_id)
+    db.execute(delete(Task).where(Task.project_id == project_id))
+    db.flush()
+    db.delete(project)  # статусы, метки, вехи, доки, участники, связи — каскадом
+    db.flush()
 
 
 def list_members(db: Session, project_id: int) -> list[tuple]:

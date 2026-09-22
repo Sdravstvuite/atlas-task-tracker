@@ -35,12 +35,16 @@ export default function AppLayout() {
 
         <div className="side-section">
           <div className="side-caption">Проекты</div>
-          {(projects ?? []).map((p) => (
+          {(projects ?? [])
+            .filter((p) => !p.is_archived)
+            .map((p) => (
             <NavLink key={p.id} to={`/projects/${p.key}`} className="side-link sub">
               <span className="proj-key">{p.key}</span> {p.name}
             </NavLink>
           ))}
-          {projects?.length === 0 && <div className="muted small side-empty">Нет проектов</div>}
+          {(projects ?? []).filter((p) => !p.is_archived).length === 0 && (
+            <div className="muted small side-empty">Нет проектов</div>
+          )}
         </div>
 
         <div className="side-section">

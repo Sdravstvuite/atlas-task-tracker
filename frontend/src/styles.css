@@ -453,3 +453,11 @@ input[type="checkbox"], input[type="radio"] { width: auto; margin: 0; }
 .tpl-task-row .grow { min-width: 240px; }
 .tpl-editor { overflow-x: hidden; }
 .tpl-res-row .grow { min-width: 200px; }
+
+/* прогресс по проекту на плитках + архив + опасная зона */
+.tile-bar { height: 6px; border-radius: 3px; background: var(--panel-2); margin: 8px 0 4px; overflow: hidden; }
+.tile-bar-fill { height: 100%; background: var(--ok); }
+.project-grid.archived .project-tile { opacity: 0.6; }
+.danger-zone { border-color: var(--danger); margin-top: 16px; }
+.btn.danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+.chip.tiny.warn { border-color: var(--warn); color: var(--warn); }

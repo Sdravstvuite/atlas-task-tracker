@@ -28,6 +28,14 @@ def list_projects(
     return [ProjectOut.model_validate(p) for p in projects_svc.list_projects(db, principal)]
 
 
+@router.get("/stats")
+def project_stats(
+    principal: AuthPrincipal = Depends(require_auth), db: Session = Depends(get_db)
+) -> dict[int, dict]:
+    """{project_id: {total, done, overdue}} — сводка для плиток на главной."""
+    return projects_svc.project_stats(db, principal)
+
+
 @router.get("/{project_id}", response_model=ProjectOut)
 def get_project(
     project_id: int, _: AuthPrincipal = Depends(require_auth), db: Session = Depends(get_db)
@@ -50,6 +58,15 @@ def update_project(
     db: Session = Depends(get_db),
 ) -> ProjectOut:
     return ProjectOut.model_validate(projects_svc.update_project(db, project_id, data))
+
+
+@router.delete("/{project_id}", status_code=204)
+def delete_project(
+    project_id: int,
+    _: AuthPrincipal = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> None:
+    projects_svc.delete_project(db, project_id)
 
 
 @router.get("/{project_id}/members", response_model=list[ProjectMemberOut])

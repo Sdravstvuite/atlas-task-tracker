@@ -27,6 +27,7 @@ class ProjectUpdate(BaseModel):
     name: str | None = None
     description: str | None = None
     mode: ProjectMode | None = None
+    is_archived: bool | None = None
 
 
 class ProjectOut(BaseModel):
@@ -35,6 +36,7 @@ class ProjectOut(BaseModel):
     name: str
     description: str
     mode: ProjectMode
+    is_archived: bool
     created_at: datetime
     statuses: list[StatusOut]
 
