@@ -99,6 +99,8 @@ class ApplyTemplateIn(BaseModel):
     members: list[MemberRoleIn] = Field(default_factory=list)
     with_tasks: bool = True
     with_resources: bool = True
+    # текст ТЗ: кладётся в проект отдельным документом «Техническое задание»
+    brief: str | None = None
 
 
 class AppliedResourceOut(BaseModel):
@@ -112,3 +114,4 @@ class ApplyTemplateOut(BaseModel):
     project_key: str
     task_refs: list[str]
     resources: list[AppliedResourceOut]
+    brief_doc_id: int | None = None

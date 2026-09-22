@@ -461,3 +461,5 @@ input[type="checkbox"], input[type="radio"] { width: auto; margin: 0; }
 .danger-zone { border-color: var(--danger); margin-top: 16px; }
 .btn.danger { background: var(--danger); border-color: var(--danger); color: #fff; }
 .chip.tiny.warn { border-color: var(--warn); color: var(--warn); }
+
+.tpl-res-notes { margin-top: 6px; }

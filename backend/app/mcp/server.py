@@ -590,6 +590,7 @@ def create_project_from_template(
     with_tasks: bool = True,
     with_resources: bool = True,
     mode: str | None = None,
+    brief: str | None = None,
 ) -> str:
     """Создать проект по шаблону: задачи по ролям и срокам + полки под доступы.
 
@@ -598,7 +599,8 @@ def create_project_from_template(
     start_date — ISO-дата старта, от неё считаются сроки (по умолчанию сегодня);
     members_json — JSON вида [{"user": "Аня", "role": "designer"}] (роли:
     manager/designer/developer/content/member), по ним раздаются задачи;
-    mode — simple|pro, по умолчанию режим шаблона.
+    mode — simple|pro, по умолчанию режим шаблона; brief — текст ТЗ, он ляжет
+    в проект документом «Техническое задание» (полезно: потом его же читаешь get_doc).
 
     ВАЖНО: сначала покажи человеку предпросмотр (get_project_template) и дождись
     подтверждения — инструмент сразу создаёт проект и задачи.
@@ -628,6 +630,7 @@ def create_project_from_template(
                 members=members,
                 with_tasks=with_tasks,
                 with_resources=with_resources,
+                brief=brief,
             )
             res = tpl_svc.apply_template(db, principal, tpl, data)
         except Exception as exc:
@@ -643,6 +646,8 @@ def create_project_from_template(
                 "полки под доступы (заполнит человек): "
                 + ", ".join(r["name"] for r in res["resources"])
             )
+        if res.get("brief_doc_id"):
+            lines.append(f"ТЗ сохранено документом #{res['brief_doc_id']} в проекте")
         return "\n".join(lines)
 
 

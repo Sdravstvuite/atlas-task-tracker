@@ -91,6 +91,26 @@ def test_apply_template_creates_tasks_roles_and_resources(client, make_user, log
     assert roles == {"Менеджер": "manager", "Разработчик": "developer", "Дизайнер": "designer"}
 
 
+def test_brief_is_saved_as_project_doc(client, make_user, login, db):
+    """Текст ТЗ не теряется в почте — ложится документом в проект."""
+    _admin, _dev, _des, h = _team(client, make_user, login, db)
+    tid = _website_id(client, h)
+    out = client.post(
+        f"/api/templates/{tid}/apply",
+        headers=h,
+        json={
+            "key": "SITE9",
+            "name": "Сайт турагентства",
+            "brief": "# ТЗ\n\nНужен сайт на 5 страниц, форма заявки, интеграция с CRM.",
+        },
+    ).json()
+    assert out["brief_doc_id"]
+    doc = client.get(f"/api/docs/{out['brief_doc_id']}", headers=h).json()
+    assert doc["title"] == "Техническое задание"
+    assert "интеграция с CRM" in doc["body"]
+    assert doc["project_id"] == out["project_id"]
+
+
 def test_role_grants_open_vault_to_project_members(client, make_user, login, db):
     """Ресурс проекта виден участнику по роли — без персонального гранта."""
     admin, dev, designer, h = _team(client, make_user, login, db)

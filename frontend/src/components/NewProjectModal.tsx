@@ -62,6 +62,7 @@ export default function NewProjectModal({ onClose }: { onClose: () => void }) {
   const [withResources, setWithResources] = useState(true);
   const [roles, setRoles] = useState<Record<number, ProjectRole | "">>({});
   const [showTasks, setShowTasks] = useState(false);
+  const [brief, setBrief] = useState("");
   const [error, setError] = useState("");
 
   // первый шаблон выбирается сам — чаще всего он и нужен
@@ -93,6 +94,7 @@ export default function NewProjectModal({ onClose }: { onClose: () => void }) {
             description,
             start_date: startDate || null,
             members,
+            brief: brief.trim() || null,
             with_tasks: withTasks,
             with_resources: withResources,
           },
@@ -179,10 +181,22 @@ export default function NewProjectModal({ onClose }: { onClose: () => void }) {
             <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
           </label>
           <label className="span2">
-            Комментарий (например, ссылка на ТЗ)
+            Комментарий (например, контакт клиента)
             <input value={description} onChange={(e) => setDescription(e.target.value)} />
           </label>
         </div>
+
+        {template && (
+          <label>
+            Текст ТЗ (необязательно) — ляжет в проект документом «Техническое задание»
+            <textarea
+              rows={4}
+              value={brief}
+              placeholder="Вставьте ТЗ клиента как есть, markdown поддерживается"
+              onChange={(e) => setBrief(e.target.value)}
+            />
+          </label>
+        )}
 
         <div className="tpl-section">
           <div className="side-caption">Команда и роли</div>

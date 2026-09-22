@@ -67,12 +67,14 @@ MCP-сервер `atlas-tasks` даёт инструменты только дл
    `landing` — одностраничник, `support` — поддержка чужого сайта).
 2. `get_project_template(slug)` → **покажи человеку предпросмотр**: какие задачи,
    на какие роли и с какими сроками. Дождись подтверждения.
-3. `create_project_from_template(template, key, name, start_date, members_json)`:
+3. `create_project_from_template(template, key, name, start_date, members_json, brief)`:
    - `key` — короткий ключ задач (`SMILE`, `BAKERY`), `name` — клиент/сайт;
    - `start_date` — дата старта работ, от неё считаются все сроки;
    - `members_json` — кто в команде и с какой ролью:
      `[{"user": "Петя", "role": "developer"}, {"user": "Аня", "role": "designer"}]`
-     (роли: manager / designer / developer / content / member).
+     (роли: manager / designer / developer / content / member);
+   - `brief` — **передай сюда текст ТЗ целиком**: он сохранится документом
+     «Техническое задание» в проекте, и потом его можно перечитать через `get_doc`.
 4. Отчитайся: ключ проекта, сколько задач, какие полки под доступы заведены.
    **Логины и пароли в них вписывает человек** — у тебя доступа к секретам нет и не будет.
 5. Если в ТЗ есть пункты сверх шаблона — добавь их отдельно `create_task_tree`.

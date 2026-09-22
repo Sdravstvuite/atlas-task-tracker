@@ -284,9 +284,28 @@ def apply_template(
             resources.append({"id": res.id, "name": res.name, "type": res.type})
         db.flush()
 
+    # ТЗ клиента сразу ложится в проект документом — чтобы не искать его в почте
+    brief_doc_id = None
+    if data.brief and data.brief.strip():
+        from app.schemas.doc import DocCreate
+        from app.services import docs as docs_svc
+
+        doc = docs_svc.create_doc(
+            db,
+            principal,
+            DocCreate(
+                title="Техническое задание",
+                body=data.brief.strip(),
+                project_id=project.id,
+            ),
+        )
+        docs_svc.update_fts(db, doc)
+        brief_doc_id = doc.id
+
     return {
         "project_id": project.id,
         "project_key": project.key,
         "task_refs": task_refs,
         "resources": resources,
+        "brief_doc_id": brief_doc_id,
     }

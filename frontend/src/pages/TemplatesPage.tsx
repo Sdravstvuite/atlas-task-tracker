@@ -417,6 +417,13 @@ export default function TemplatesPage() {
                       </button>
                     )}
                   </div>
+                  <input
+                    className="tpl-res-notes"
+                    value={r.notes}
+                    disabled={!isAdmin}
+                    placeholder="Подсказка: что именно сюда вписать"
+                    onChange={(e) => patchResource(i, { notes: e.target.value })}
+                  />
                   <div className="row gap wrap role-checks">
                     <span className="muted small">видят:</span>
                     {(Object.keys(PROJECT_ROLE_LABELS) as ProjectRole[]).map((role) => (
