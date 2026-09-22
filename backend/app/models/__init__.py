@@ -6,7 +6,8 @@ from app.models.comment import Comment
 from app.models.doc import Doc, DocLink
 from app.models.milestone import Milestone
 from app.models.notification import Notification, NotificationKind
-from app.models.project import Project, ProjectMember, ProjectMode, Status
+from app.models.project import Project, ProjectMember, ProjectMode, ProjectRole, Status
+from app.models.template import ProjectTemplate
 from app.models.task import (
     Label,
     Priority,
@@ -25,6 +26,7 @@ from app.models.vault import (
     ProjectResource,
     Resource,
     ResourceAccess,
+    ResourceRoleAccess,
     ResourceType,
 )
 
@@ -36,6 +38,8 @@ __all__ = [
     "Project",
     "ProjectMember",
     "ProjectMode",
+    "ProjectRole",
+    "ProjectTemplate",
     "Status",
     "Task",
     "TaskDependency",
@@ -57,6 +61,7 @@ __all__ = [
     "Credential",
     "ProjectResource",
     "ResourceAccess",
+    "ResourceRoleAccess",
     "AccessPermission",
     "Doc",
     "DocLink",

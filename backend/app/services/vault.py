@@ -5,10 +5,11 @@
 from __future__ import annotations
 
 from fastapi import HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.core import crypto
+from app.models.project import ProjectMember, ProjectRole
 from app.models.user import User
 from app.models.vault import (
     AccessPermission,
@@ -16,6 +17,7 @@ from app.models.vault import (
     ProjectResource,
     Resource,
     ResourceAccess,
+    ResourceRoleAccess,
 )
 from app.schemas.vault import CredentialCreate, ResourceCreate
 
@@ -29,17 +31,55 @@ def _grant(db: Session, user_id: int, resource_id: int) -> ResourceAccess | None
     )
 
 
+def _role_permissions(db: Session, user_id: int, resource_id: int) -> list[AccessPermission]:
+    """Права, полученные через роль в проекте (role IS NULL = любой участник)."""
+    return list(
+        db.scalars(
+            select(ResourceRoleAccess.permission)
+            .join(ProjectMember, ProjectMember.project_id == ResourceRoleAccess.project_id)
+            .where(
+                ResourceRoleAccess.resource_id == resource_id,
+                ProjectMember.user_id == user_id,
+                or_(
+                    ResourceRoleAccess.role.is_(None),
+                    ResourceRoleAccess.role == ProjectMember.role,
+                ),
+            )
+        )
+    )
+
+
+def visible_resource_ids(db: Session, user: User) -> set[int] | None:
+    """ID ресурсов, видимых пользователю. None == все (админ)."""
+    if user.is_admin:
+        return None
+    personal = select(ResourceAccess.resource_id).where(ResourceAccess.user_id == user.id)
+    by_role = (
+        select(ResourceRoleAccess.resource_id)
+        .join(ProjectMember, ProjectMember.project_id == ResourceRoleAccess.project_id)
+        .where(
+            ProjectMember.user_id == user.id,
+            or_(ResourceRoleAccess.role.is_(None), ResourceRoleAccess.role == ProjectMember.role),
+        )
+    )
+    return set(db.scalars(personal)) | set(db.scalars(by_role))
+
+
 def can_read(db: Session, user: User, resource_id: int) -> bool:
     if user.is_admin:
         return True
-    return _grant(db, user.id, resource_id) is not None
+    if _grant(db, user.id, resource_id) is not None:
+        return True
+    return bool(_role_permissions(db, user.id, resource_id))
 
 
 def can_manage(db: Session, user: User, resource_id: int) -> bool:
     if user.is_admin:
         return True
     g = _grant(db, user.id, resource_id)
-    return g is not None and g.permission == AccessPermission.manage
+    if g is not None and g.permission == AccessPermission.manage:
+        return True
+    return AccessPermission.manage in _role_permissions(db, user.id, resource_id)
 
 
 def assert_read(db: Session, user: User, resource_id: int) -> None:
@@ -50,9 +90,9 @@ def assert_read(db: Session, user: User, resource_id: int) -> None:
 # --- ресурсы ----------------------------------------------------------------
 def list_resources(db: Session, user: User) -> list[Resource]:
     stmt = select(Resource).order_by(Resource.name)
-    if not user.is_admin:
-        granted = select(ResourceAccess.resource_id).where(ResourceAccess.user_id == user.id)
-        stmt = stmt.where(Resource.id.in_(granted))
+    visible = visible_resource_ids(db, user)
+    if visible is not None:
+        stmt = stmt.where(Resource.id.in_(visible or {-1}))
     return list(db.scalars(stmt))
 
 
@@ -175,7 +215,49 @@ def link_project(db: Session, resource_id: int, project_id: int) -> None:
 def resources_for_project(db: Session, user: User, project_id: int) -> list[Resource]:
     linked = select(ProjectResource.resource_id).where(ProjectResource.project_id == project_id)
     stmt = select(Resource).where(Resource.id.in_(linked)).order_by(Resource.name)
-    if not user.is_admin:
-        granted = select(ResourceAccess.resource_id).where(ResourceAccess.user_id == user.id)
-        stmt = stmt.where(Resource.id.in_(granted))
+    visible = visible_resource_ids(db, user)
+    if visible is not None:
+        stmt = stmt.where(Resource.id.in_(visible or {-1}))
     return list(db.scalars(stmt))
+
+
+# --- гранты по ролям проекта ------------------------------------------------
+def list_role_grants(db: Session, resource_id: int) -> list[ResourceRoleAccess]:
+    return list(
+        db.scalars(select(ResourceRoleAccess).where(ResourceRoleAccess.resource_id == resource_id))
+    )
+
+
+def grant_role_access(
+    db: Session,
+    resource_id: int,
+    project_id: int,
+    role: ProjectRole | None,
+    permission: AccessPermission,
+) -> ResourceRoleAccess:
+    if db.get(Resource, resource_id) is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Ресурс не найден")
+    existing = db.scalar(
+        select(ResourceRoleAccess).where(
+            ResourceRoleAccess.resource_id == resource_id,
+            ResourceRoleAccess.project_id == project_id,
+            ResourceRoleAccess.role.is_(None) if role is None else ResourceRoleAccess.role == role,
+        )
+    )
+    if existing:
+        existing.permission = permission
+        db.flush()
+        return existing
+    grant = ResourceRoleAccess(
+        resource_id=resource_id, project_id=project_id, role=role, permission=permission
+    )
+    db.add(grant)
+    db.flush()
+    return grant
+
+
+def revoke_role_access(db: Session, grant_id: int) -> None:
+    grant = db.get(ResourceRoleAccess, grant_id)
+    if grant is not None:
+        db.delete(grant)
+        db.flush()

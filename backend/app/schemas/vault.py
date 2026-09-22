@@ -4,6 +4,7 @@ from datetime import datetime
 
 from pydantic import BaseModel
 
+from app.models.project import ProjectRole
 from app.models.vault import AccessPermission, ResourceType
 
 
@@ -64,6 +65,24 @@ class AccessGrantOut(BaseModel):
     id: int
     resource_id: int
     user_id: int
+    permission: AccessPermission
+
+    model_config = {"from_attributes": True}
+
+
+class RoleGrantIn(BaseModel):
+    """Доступ не человеку, а роли в проекте. role=None — всем участникам проекта."""
+
+    project_id: int
+    role: ProjectRole | None = None
+    permission: AccessPermission = AccessPermission.read
+
+
+class RoleGrantOut(BaseModel):
+    id: int
+    resource_id: int
+    project_id: int
+    role: ProjectRole | None
     permission: AccessPermission
 
     model_config = {"from_attributes": True}

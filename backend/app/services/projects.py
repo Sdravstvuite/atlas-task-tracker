@@ -5,7 +5,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.deps import AuthPrincipal
-from app.models.project import Project, ProjectMember, ProjectMode, Status
+from app.models.project import Project, ProjectMember, ProjectMode, ProjectRole, Status
 from app.schemas.project import ProjectCreate, ProjectUpdate
 
 # Простой режим — дружелюбные колонки без жаргона
@@ -97,28 +97,50 @@ def update_project(db: Session, project_id: int, data: ProjectUpdate) -> Project
     return project
 
 
-def list_members(db: Session, project_id: int):
+def list_members(db: Session, project_id: int) -> list[tuple]:
+    """[(User, ProjectRole)] — роль в проекте нужна и UI, и шаблонам, и Vault."""
     from app.models.user import User
 
     get_project(db, project_id)
-    return list(
-        db.scalars(
-            select(User)
-            .join(ProjectMember, ProjectMember.user_id == User.id)
-            .where(ProjectMember.project_id == project_id)
-            .order_by(User.name)
-        )
-    )
+    rows = db.execute(
+        select(User, ProjectMember.role)
+        .join(ProjectMember, ProjectMember.user_id == User.id)
+        .where(ProjectMember.project_id == project_id)
+        .order_by(User.name)
+    ).all()
+    return [(u, role) for u, role in rows]
 
 
-def add_member(db: Session, project_id: int, user_id: int) -> None:
-    get_project(db, project_id)
-    exists = db.scalar(
+def _member(db: Session, project_id: int, user_id: int) -> ProjectMember | None:
+    return db.scalar(
         select(ProjectMember).where(
             ProjectMember.project_id == project_id, ProjectMember.user_id == user_id
         )
     )
-    if exists:
-        return
-    db.add(ProjectMember(project_id=project_id, user_id=user_id))
+
+
+def add_member(
+    db: Session, project_id: int, user_id: int, role: ProjectRole = ProjectRole.member
+) -> None:
+    get_project(db, project_id)
+    existing = _member(db, project_id, user_id)
+    if existing:
+        existing.role = role  # повторное добавление = смена роли
+    else:
+        db.add(ProjectMember(project_id=project_id, user_id=user_id, role=role))
     db.flush()
+
+
+def set_member_role(db: Session, project_id: int, user_id: int, role: ProjectRole) -> None:
+    member = _member(db, project_id, user_id)
+    if member is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Пользователь не участник проекта")
+    member.role = role
+    db.flush()
+
+
+def remove_member(db: Session, project_id: int, user_id: int) -> None:
+    member = _member(db, project_id, user_id)
+    if member is not None:
+        db.delete(member)
+        db.flush()

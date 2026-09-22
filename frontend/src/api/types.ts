@@ -10,6 +10,15 @@ export type ResourceType =
   | "service"
   | "other";
 export type Permission = "read" | "manage";
+export type ProjectRole = "manager" | "designer" | "developer" | "content" | "member";
+
+export const PROJECT_ROLE_LABELS: Record<ProjectRole, string> = {
+  manager: "Менеджер",
+  designer: "Дизайнер",
+  developer: "Разработчик",
+  content: "Контент",
+  member: "Участник",
+};
 
 export interface User {
   id: number;
@@ -170,5 +179,68 @@ export interface Grant {
   id: number;
   resource_id: number;
   user_id: number;
+  permission: Permission;
+}
+
+export interface ProjectMember extends User {
+  project_role: ProjectRole;
+}
+
+export interface TemplateStatus {
+  name: string;
+  is_done: boolean;
+}
+
+export interface TemplateTask {
+  title: string;
+  description: string;
+  role: ProjectRole | null;
+  status: string | null;
+  priority: Priority;
+  type: TaskType;
+  start_offset_days: number | null;
+  due_offset_days: number | null;
+  estimate: number | null;
+  children: TemplateTask[];
+}
+
+export interface TemplateResource {
+  type: ResourceType;
+  name: string;
+  notes: string;
+  roles: ProjectRole[];
+  permission: Permission;
+}
+
+export interface TemplateBody {
+  statuses: TemplateStatus[];
+  tasks: TemplateTask[];
+  resources: TemplateResource[];
+}
+
+export interface ProjectTemplate {
+  id: number;
+  slug: string;
+  name: string;
+  description: string;
+  mode: ProjectMode;
+  body: TemplateBody;
+  is_builtin: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ApplyTemplateResult {
+  project_id: number;
+  project_key: string;
+  task_refs: string[];
+  resources: { id: number; name: string; type: ResourceType }[];
+}
+
+export interface RoleGrant {
+  id: number;
+  resource_id: number;
+  project_id: number;
+  role: ProjectRole | null;
   permission: Permission;
 }

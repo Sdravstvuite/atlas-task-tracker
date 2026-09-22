@@ -7,6 +7,7 @@ from sqlalchemy import DateTime, Enum, ForeignKey, String, Text, UniqueConstrain
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.db import Base
+from app.models.project import ProjectRole
 
 
 class ResourceType(str, enum.Enum):
@@ -82,6 +83,36 @@ class ProjectResource(Base):
     project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
     resource_id: Mapped[int] = mapped_column(
         ForeignKey("resources.id", ondelete="CASCADE"), index=True
+    )
+
+
+class ResourceRoleAccess(Base):
+    """Грант доступа НЕ человеку, а роли в проекте.
+
+    Позволяет не раздавать гранты вручную каждому: «админка сайта видна всем
+    developer проекта SITE-42». role=None означает «любой участник проекта».
+    Работает вместе с персональными грантами (ResourceAccess): доступ есть,
+    если сработал хотя бы один из них.
+    """
+
+    __tablename__ = "resource_role_access"
+    __table_args__ = (
+        UniqueConstraint("resource_id", "project_id", "role", name="uq_resource_role_access"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    resource_id: Mapped[int] = mapped_column(
+        ForeignKey("resources.id", ondelete="CASCADE"), index=True
+    )
+    project_id: Mapped[int] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"), index=True
+    )
+    # NULL = все участники проекта, независимо от роли
+    role: Mapped[ProjectRole | None] = mapped_column(
+        Enum(ProjectRole, name="project_role", native_enum=False, length=16), nullable=True
+    )
+    permission: Mapped[AccessPermission] = mapped_column(
+        Enum(AccessPermission, name="access_permission"), default=AccessPermission.read
     )
 
 

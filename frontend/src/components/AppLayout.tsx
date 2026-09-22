@@ -51,6 +51,9 @@ export default function AppLayout() {
           <NavLink to="/docs" className="side-link">
             📄 Документы
           </NavLink>
+          <NavLink to="/templates" className="side-link">
+            🧩 Шаблоны
+          </NavLink>
           <NavLink to="/tokens" className="side-link">
             🔑 Токены
           </NavLink>

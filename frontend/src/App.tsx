@@ -10,6 +10,7 @@ import VaultPage from "./pages/VaultPage";
 import DocsPage from "./pages/DocsPage";
 import AdminPage from "./pages/AdminPage";
 import TokensPage from "./pages/TokensPage";
+import TemplatesPage from "./pages/TemplatesPage";
 import ProjectPage from "./pages/project/ProjectPage";
 import BoardTab from "./pages/project/BoardTab";
 import MilestonesTab from "./pages/project/MilestonesTab";
@@ -39,6 +40,7 @@ export default function App() {
         <Route path="/my" element={<MyWorkPage />} />
         <Route path="/inbox" element={<InboxPage />} />
         <Route path="/docs" element={<DocsPage />} />
+        <Route path="/templates" element={<TemplatesPage />} />
 
         <Route path="/projects/:key" element={<ProjectPage />}>
           <Route index element={<BoardTab />} />

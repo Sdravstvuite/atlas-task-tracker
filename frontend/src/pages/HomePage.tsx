@@ -1,10 +1,11 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import type { Project, Task } from "../api/types";
 import { Loading } from "../components/QueryState";
+import NewProjectModal from "../components/NewProjectModal";
 
 function today(): string {
   return new Date().toISOString().slice(0, 10);
@@ -12,6 +13,7 @@ function today(): string {
 
 export default function HomePage() {
   const { user } = useAuth();
+  const [creating, setCreating] = useState(false);
   const { data: projects, isLoading } = useQuery({
     queryKey: ["projects"],
     queryFn: () => api<Project[]>("/projects"),
@@ -53,7 +55,14 @@ export default function HomePage() {
         </Link>
       </div>
 
-      <h2>Проекты</h2>
+      <div className="row between">
+        <h2>Проекты</h2>
+        {user?.role === "admin" && (
+          <button className="btn primary" onClick={() => setCreating(true)}>
+            + Новый проект
+          </button>
+        )}
+      </div>
       <div className="project-grid">
         {(projects ?? []).map((p) => (
           <Link key={p.id} to={`/projects/${p.key}`} className="project-tile">
@@ -66,6 +75,8 @@ export default function HomePage() {
         ))}
         {projects?.length === 0 && <div className="muted">Проектов нет.</div>}
       </div>
+
+      {creating && <NewProjectModal onClose={() => setCreating(false)} />}
     </div>
   );
 }

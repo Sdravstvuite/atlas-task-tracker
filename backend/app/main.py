@@ -36,6 +36,7 @@ try:
         notifications,
         projects,
         tasks,
+        templates,
     )
 
     app.include_router(projects.router, prefix="/api")
@@ -45,6 +46,7 @@ try:
     app.include_router(comments.router, prefix="/api")
     app.include_router(notifications.router, prefix="/api")
     app.include_router(docs.router, prefix="/api")
+    app.include_router(templates.router, prefix="/api")
 except ImportError:
     pass
 

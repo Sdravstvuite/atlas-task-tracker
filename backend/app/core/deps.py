@@ -112,3 +112,24 @@ def require_admin(principal: AuthPrincipal = Depends(require_session)) -> AuthPr
     if not principal.user.is_admin:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Требуются права администратора")
     return principal
+
+
+def require_admin_or_admin_token(
+    principal: AuthPrincipal = Depends(require_auth),
+) -> AuthPrincipal:
+    """Админ-человек ИЛИ admin-токен (ИИ).
+
+    Для операций уровня «создать проект из шаблона»: они принадлежат task-домену,
+    и ИИ должен их уметь (развернуть проект по прилетевшему ТЗ). Vault это не
+    открывает — секреты по-прежнему только через require_session.
+    """
+    if principal.is_session:
+        if not principal.user.is_admin:
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "Требуются права администратора")
+        return principal
+    if principal.token_scope != TokenScope.admin:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            "Нужен API-токен со scope admin (personal-токен не может создавать проекты).",
+        )
+    return principal

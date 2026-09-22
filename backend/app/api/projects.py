@@ -6,7 +6,14 @@ from sqlalchemy.orm import Session
 from app.core.db import get_db
 from app.core.deps import AuthPrincipal, require_admin, require_auth
 from app.schemas.auth import UserOut
-from app.schemas.project import ProjectCreate, ProjectMemberIn, ProjectOut, ProjectUpdate
+from app.schemas.project import (
+    ProjectCreate,
+    ProjectMemberIn,
+    ProjectMemberOut,
+    ProjectMemberRoleIn,
+    ProjectOut,
+    ProjectUpdate,
+)
 from app.schemas.task import LabelCreate, LabelOut
 from app.services import projects as projects_svc
 from app.services import tasks as tasks_svc
@@ -45,11 +52,21 @@ def update_project(
     return ProjectOut.model_validate(projects_svc.update_project(db, project_id, data))
 
 
-@router.get("/{project_id}/members", response_model=list[UserOut])
+@router.get("/{project_id}/members", response_model=list[ProjectMemberOut])
 def list_members(
     project_id: int, _: AuthPrincipal = Depends(require_auth), db: Session = Depends(get_db)
-) -> list[UserOut]:
-    return [UserOut.model_validate(u) for u in projects_svc.list_members(db, project_id)]
+) -> list[ProjectMemberOut]:
+    return [
+        ProjectMemberOut(
+            id=u.id,
+            email=u.email,
+            name=u.name,
+            role=u.role.value,
+            is_active=u.is_active,
+            project_role=project_role,
+        )
+        for u, project_role in projects_svc.list_members(db, project_id)
+    ]
 
 
 @router.post("/{project_id}/members", status_code=204)
@@ -59,7 +76,28 @@ def add_member(
     _: AuthPrincipal = Depends(require_admin),
     db: Session = Depends(get_db),
 ) -> None:
-    projects_svc.add_member(db, project_id, data.user_id)
+    projects_svc.add_member(db, project_id, data.user_id, data.role)
+
+
+@router.patch("/{project_id}/members/{user_id}", status_code=204)
+def set_member_role(
+    project_id: int,
+    user_id: int,
+    data: ProjectMemberRoleIn,
+    _: AuthPrincipal = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> None:
+    projects_svc.set_member_role(db, project_id, user_id, data.role)
+
+
+@router.delete("/{project_id}/members/{user_id}", status_code=204)
+def remove_member(
+    project_id: int,
+    user_id: int,
+    _: AuthPrincipal = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> None:
+    projects_svc.remove_member(db, project_id, user_id)
 
 
 @router.get("/{project_id}/labels", response_model=list[LabelOut])

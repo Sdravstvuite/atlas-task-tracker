@@ -4,7 +4,7 @@ from datetime import datetime
 
 from pydantic import BaseModel
 
-from app.models.project import ProjectMode
+from app.models.project import ProjectMode, ProjectRole
 
 
 class StatusOut(BaseModel):
@@ -43,3 +43,19 @@ class ProjectOut(BaseModel):
 
 class ProjectMemberIn(BaseModel):
     user_id: int
+    role: ProjectRole = ProjectRole.member
+
+
+class ProjectMemberRoleIn(BaseModel):
+    role: ProjectRole
+
+
+class ProjectMemberOut(BaseModel):
+    """Участник проекта: системная роль (admin/member) + роль В проекте."""
+
+    id: int
+    email: str
+    name: str
+    role: str
+    is_active: bool
+    project_role: ProjectRole

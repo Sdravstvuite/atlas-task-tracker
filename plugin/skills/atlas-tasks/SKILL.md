@@ -5,7 +5,8 @@ description: >-
   когда пользователь просит посмотреть/создать/передвинуть/назначить задачи,
   разобрать транскрибацию встречи в задачи, или найти свои задачи, которые
   блокируют работу коллеги. Права ограничены токеном: personal — только свои
-  задачи, admin — все. Доступа к секретам (серверы/пароли) у тебя нет.
+  задачи, admin — все. Также разворачивает новый проект по шаблону («прилетело ТЗ
+  на сайт — заведи проект»). Доступа к секретам (серверы/пароли) у тебя нет.
 ---
 
 # Atlas — работа с задачами
@@ -25,9 +26,11 @@ MCP-сервер `atlas-tasks` даёт инструменты только дл
 ## Инструменты
 
 Чтение: `whoami`, `list_projects`, `list_tasks`, `get_task`, `get_subtree`,
-`find_my_blocking_tasks`, `get_task_activity`, `list_milestones`.
+`find_my_blocking_tasks`, `get_task_activity`, `list_milestones`,
+`list_docs`, `get_doc`, `search_docs`, `list_project_templates`, `get_project_template`.
 Изменение: `create_task`, **`create_task_tree`**, `update_task`, `move_task`, `assign_task`,
-`add_dependency`, `add_relation`, `add_comment`, `create_milestone`.
+`add_dependency`, `add_relation`, `add_comment`, `create_milestone`,
+**`create_project_from_template`**.
 
 ## Режим проекта: simple vs pro — ВАЖНО
 
@@ -54,6 +57,27 @@ MCP-сервер `atlas-tasks` даёт инструменты только дл
    - **pro-проект** → вложенное дерево:
      `[{"title":"Запуск MVP","type":"epic","children":[{"title":"API auth","estimate":5},{"title":"Фронт"}]}]`
 4. Отчитайся созданными ref. Дальше по мере работы двигай задачи `move_task(ref, "Готово")`.
+
+## Сценарий 0б (флагман) — «прилетело ТЗ на сайт, заведи проект»
+
+Типичный поток веб-студии: менеджер кидает ТЗ нового клиента и просит подготовить всё
+для работы. Шаблон уже содержит процесс студии — не выдумывай свой список задач.
+
+1. `list_project_templates` → выбери подходящий (`website` — полный цикл,
+   `landing` — одностраничник, `support` — поддержка чужого сайта).
+2. `get_project_template(slug)` → **покажи человеку предпросмотр**: какие задачи,
+   на какие роли и с какими сроками. Дождись подтверждения.
+3. `create_project_from_template(template, key, name, start_date, members_json)`:
+   - `key` — короткий ключ задач (`SMILE`, `BAKERY`), `name` — клиент/сайт;
+   - `start_date` — дата старта работ, от неё считаются все сроки;
+   - `members_json` — кто в команде и с какой ролью:
+     `[{"user": "Петя", "role": "developer"}, {"user": "Аня", "role": "designer"}]`
+     (роли: manager / designer / developer / content / member).
+4. Отчитайся: ключ проекта, сколько задач, какие полки под доступы заведены.
+   **Логины и пароли в них вписывает человек** — у тебя доступа к секретам нет и не будет.
+5. Если в ТЗ есть пункты сверх шаблона — добавь их отдельно `create_task_tree`.
+
+Нужен токен **admin**: создание проектов personal-токену запрещено.
 
 ## Сценарий 1 — «сделай мои задачи, что скоро помешают коллеге»
 

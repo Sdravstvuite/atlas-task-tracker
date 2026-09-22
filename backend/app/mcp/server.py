@@ -210,7 +210,7 @@ def create_task(
 
 
 @mcp.tool()
-def create_task_tree(project: str, tree_json: str) -> str:
+def create_task_tree(project: str, tree_json: str | list | dict) -> str:
     """КАПСТОУН «план → дерево»: создать дерево задач ОДНИМ вызовом из JSON-плана.
 
     tree_json — JSON-массив узлов. Узел:
@@ -229,7 +229,7 @@ def create_task_tree(project: str, tree_json: str) -> str:
     with mcp_session() as (db, principal):
         try:
             proj = projects_svc.get_project_by_key(db, project)
-            nodes = _json.loads(tree_json)
+            nodes = _json.loads(tree_json) if isinstance(tree_json, str) else tree_json
             if isinstance(nodes, dict):
                 nodes = [nodes]
             created: list[tuple[str, str, int]] = []
@@ -516,6 +516,134 @@ def get_doc(doc_id: int) -> str:
         links = ", ".join(f"[[{l['kind']}:{l['target']}]]" for l in docs_svc.links_of(db, d)) or "—"
         body = docs_svc.ai_safe_body(d.body)
         return f"{d.title}\n\n{body}\n\nссылки: {links}"
+
+
+# --- Шаблоны проектов («прилетело ТЗ → развернули проект») ------------------
+@mcp.tool()
+def list_project_templates() -> str:
+    """Шаблоны проектов: slug, название, режим, сколько задач и полок под доступы.
+
+    Шаблон — заготовка под типовой заказ (например «Сайт на заказ»): колонки доски,
+    список задач с ролями и сроками, и пустые «полки» в модуле доступов
+    (домен/хостинг/админка/репозиторий/контакты) — секретов в них нет.
+    """
+    from app.services import templates as tpl_svc
+
+    with mcp_session() as (db, _principal):
+        out = []
+        for t in tpl_svc.list_templates(db):
+            body = tpl_svc.body_of(t)
+            n_tasks = _count_tasks(body.tasks)
+            out.append(
+                f"{t.slug} — {t.name} ({t.mode}) | задач: {n_tasks}, доступов: {len(body.resources)}"
+            )
+        return "\n".join(out) or "шаблонов нет"
+
+
+def _count_tasks(nodes) -> int:
+    return sum(1 + _count_tasks(n.children) for n in nodes)
+
+
+@mcp.tool()
+def get_project_template(template: str) -> str:
+    """Содержимое шаблона (slug или id): колонки, задачи с ролями и сроками, доступы.
+
+    Показывай это человеку как предпросмотр ПЕРЕД create_project_from_template.
+    Смещения сроков (+N) считаются от даты старта проекта.
+    """
+    from app.services import templates as tpl_svc
+
+    with mcp_session() as (db, _principal):
+        try:
+            tpl = tpl_svc.resolve_template(db, template)
+        except Exception as exc:
+            return f"Ошибка: {_detail(exc)}"
+        body = tpl_svc.body_of(tpl)
+        lines = [f"{tpl.slug} — {tpl.name} ({tpl.mode})", tpl.description or "", "колонки: "
+                 + " / ".join(st.name for st in body.statuses)]
+
+        def walk(nodes, depth=0):
+            for n in nodes:
+                role = f" [{n.role.value}]" if n.role else ""
+                due = f" +{n.due_offset_days}д" if n.due_offset_days is not None else ""
+                lines.append(f"{'  ' * depth}- {n.title}{role}{due}")
+                walk(n.children, depth + 1)
+
+        lines.append("задачи:")
+        walk(body.tasks)
+        if body.resources:
+            lines.append("доступы (пустые полки):")
+            for r in body.resources:
+                roles = ", ".join(x.value for x in r.roles) or "все участники"
+                lines.append(f"- {r.name} ({r.type.value}) → {roles}")
+        return "\n".join(x for x in lines if x)
+
+
+@mcp.tool()
+def create_project_from_template(
+    template: str,
+    key: str,
+    name: str,
+    description: str = "",
+    start_date: str | None = None,
+    members_json: str | list | None = None,
+    with_tasks: bool = True,
+    with_resources: bool = True,
+    mode: str | None = None,
+) -> str:
+    """Создать проект по шаблону: задачи по ролям и срокам + полки под доступы.
+
+    Нужен токен со scope admin. Аргументы: template — slug или id шаблона;
+    key — ключ проекта (SITE42); name — название (обычно имя клиента/сайта);
+    start_date — ISO-дата старта, от неё считаются сроки (по умолчанию сегодня);
+    members_json — JSON вида [{"user": "Аня", "role": "designer"}] (роли:
+    manager/designer/developer/content/member), по ним раздаются задачи;
+    mode — simple|pro, по умолчанию режим шаблона.
+
+    ВАЖНО: сначала покажи человеку предпросмотр (get_project_template) и дождись
+    подтверждения — инструмент сразу создаёт проект и задачи.
+    Секреты не создаются и не видны: полки доступов пустые, их заполняет человек.
+    """
+    import json as _json
+
+    from app.schemas.template import ApplyTemplateIn, MemberRoleIn
+    from app.services import templates as tpl_svc
+
+    with mcp_session() as (db, principal):
+        try:
+            tpl = tpl_svc.resolve_template(db, template)
+            raw_members = members_json
+            if isinstance(raw_members, str):
+                raw_members = _json.loads(raw_members)
+            members = []
+            for item in raw_members or []:
+                user = tasks_svc.resolve_user(db, item.get("user") or item.get("user_id"))
+                members.append(MemberRoleIn(user_id=user.id, role=item.get("role", "member")))
+            data = ApplyTemplateIn(
+                key=key,
+                name=name,
+                description=description,
+                mode=mode,
+                start_date=date.fromisoformat(start_date) if start_date else None,
+                members=members,
+                with_tasks=with_tasks,
+                with_resources=with_resources,
+            )
+            res = tpl_svc.apply_template(db, principal, tpl, data)
+        except Exception as exc:
+            return f"Ошибка: {_detail(exc)}"
+        lines = [
+            f"проект {res['project_key']} создан по шаблону «{tpl.name}»",
+            f"задач: {len(res['task_refs'])} ({', '.join(res['task_refs'][:5])}"
+            + (", ..." if len(res["task_refs"]) > 5 else "")
+            + ")",
+        ]
+        if res["resources"]:
+            lines.append(
+                "полки под доступы (заполнит человек): "
+                + ", ".join(r["name"] for r in res["resources"])
+            )
+        return "\n".join(lines)
 
 
 # --- ASGI middleware: Bearer -> ContextVar ----------------------------------

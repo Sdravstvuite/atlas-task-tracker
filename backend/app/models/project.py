@@ -14,6 +14,21 @@ class ProjectMode(str, enum.Enum):
     pro = "pro"  # продвинутый: вехи, оценки, зависимости, эпики, Гант и т.д.
 
 
+class ProjectRole(str, enum.Enum):
+    """Роль человека В КОНКРЕТНОМ проекте (не системная роль admin/member).
+
+    Нужна для двух вещей: шаблон проекта раздаёт задачи по ролям
+    («дизайн → designer»), и Vault выдаёт доступы по ролям
+    («админка сайта → всем developer этого проекта»).
+    """
+
+    manager = "manager"  # менеджер: общение с клиентом, договор, сроки
+    designer = "designer"
+    developer = "developer"
+    content = "content"  # наполнение контентом
+    member = "member"  # участник без специализации (по умолчанию)
+
+
 class Project(Base):
     __tablename__ = "projects"
 
@@ -45,6 +60,11 @@ class ProjectMember(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    role: Mapped[ProjectRole] = mapped_column(
+        Enum(ProjectRole, name="project_role", native_enum=False, length=16),
+        default=ProjectRole.member,
+        server_default="member",
+    )
 
     project: Mapped["Project"] = relationship(back_populates="members")
 
