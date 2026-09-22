@@ -101,6 +101,9 @@ class ApplyTemplateIn(BaseModel):
     with_resources: bool = True
     # текст ТЗ: кладётся в проект отдельным документом «Техническое задание»
     brief: str | None = None
+    # заказчик: существующий по id либо новый по имени (если такого ещё нет)
+    client_id: int | None = None
+    client_name: str | None = None
 
 
 class AppliedResourceOut(BaseModel):
@@ -112,6 +115,7 @@ class AppliedResourceOut(BaseModel):
 class ApplyTemplateOut(BaseModel):
     project_id: int
     project_key: str
+    client_id: int | None = None
     task_refs: list[str]
     resources: list[AppliedResourceOut]
     brief_doc_id: int | None = None

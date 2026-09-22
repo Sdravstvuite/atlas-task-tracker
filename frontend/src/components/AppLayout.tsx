@@ -49,6 +49,9 @@ export default function AppLayout() {
 
         <div className="side-section">
           <div className="side-caption">Ещё</div>
+          <NavLink to="/clients" className="side-link">
+            👤 Клиенты
+          </NavLink>
           <NavLink to="/vault" className="side-link">
             🔐 Доступы
           </NavLink>

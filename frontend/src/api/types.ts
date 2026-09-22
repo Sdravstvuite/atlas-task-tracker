@@ -44,6 +44,7 @@ export interface Project {
   description: string;
   mode: ProjectMode;
   is_archived: boolean;
+  client_id: number | null;
   created_at: string;
   statuses: StatusCol[];
 }
@@ -250,4 +251,19 @@ export interface ProjectStats {
   total: number;
   done: number;
   overdue: number;
+}
+
+export interface Client {
+  id: number;
+  name: string;
+  contact_person: string;
+  phone: string;
+  telegram: string;
+  email: string;
+  notes: string;
+  is_archived: boolean;
+  created_at: string;
+  projects_count: number;
+  open_tasks: number;
+  overdue_tasks: number;
 }

@@ -518,6 +518,63 @@ def get_doc(doc_id: int) -> str:
         return f"{d.title}\n\n{body}\n\nссылки: {links}"
 
 
+# --- Клиенты (заказчики) ----------------------------------------------------
+@mcp.tool()
+def list_clients() -> str:
+    """Заказчики студии: сколько у каждого активных сайтов и сколько задач в работе.
+
+    Карточка клиента несекретна (имя, контактное лицо, телефон/телеграм/почта).
+    Пароли клиента лежат в модуле доступов, и туда у тебя доступа нет.
+    """
+    from app.services import clients as clients_svc
+
+    with mcp_session() as (db, principal):
+        stats = clients_svc.stats(db, principal)
+        out = []
+        for c in clients_svc.list_clients(db, principal):
+            row = stats.get(c.id, {})
+            flag = " [архив]" if c.is_archived else ""
+            out.append(
+                f"{c.id}: {c.name}{flag} | сайтов: {row.get('projects', 0)}, "
+                f"открытых задач: {row.get('open_tasks', 0)}, "
+                f"просрочено: {row.get('overdue_tasks', 0)}"
+            )
+        return "\n".join(out) or "клиентов нет"
+
+
+@mcp.tool()
+def get_client(client: str) -> str:
+    """Карточка клиента (id или имя): контакты и все его проекты с прогрессом."""
+    from app.services import clients as clients_svc
+
+    with mcp_session() as (db, principal):
+        try:
+            c = clients_svc.resolve_client(db, principal, client)
+            projects = clients_svc.projects_of(db, principal, c.id)
+        except Exception as exc:
+            return f"Ошибка: {_detail(exc)}"
+        pstats = projects_svc.project_stats(db, principal)
+        lines = [f"{c.name}" + (" [архив]" if c.is_archived else "")]
+        contacts = [
+            ("контакт", c.contact_person), ("телефон", c.phone),
+            ("телеграм", c.telegram), ("почта", c.email),
+        ]
+        lines += [f"{label}: {value}" for label, value in contacts if value]
+        if c.notes:
+            lines.append(f"заметки: {c.notes}")
+        lines.append("проекты:")
+        for p in projects:
+            st = pstats.get(p.id, {})
+            done, total = st.get("done", 0), st.get("total", 0)
+            over = st.get("overdue", 0)
+            suffix = f", просрочено {over}" if over else ""
+            arch = " [архив]" if p.is_archived else ""
+            lines.append(f"- {p.key} {p.name}{arch}: {done}/{total} готово{suffix}")
+        if not projects:
+            lines.append("- пока ни одного")
+        return "\n".join(lines)
+
+
 # --- Шаблоны проектов («прилетело ТЗ → развернули проект») ------------------
 @mcp.tool()
 def list_project_templates() -> str:
@@ -591,6 +648,7 @@ def create_project_from_template(
     with_resources: bool = True,
     mode: str | None = None,
     brief: str | None = None,
+    client: str | None = None,
 ) -> str:
     """Создать проект по шаблону: задачи по ролям и срокам + полки под доступы.
 
@@ -600,7 +658,8 @@ def create_project_from_template(
     members_json — JSON вида [{"user": "Аня", "role": "designer"}] (роли:
     manager/designer/developer/content/member), по ним раздаются задачи;
     mode — simple|pro, по умолчанию режим шаблона; brief — текст ТЗ, он ляжет
-    в проект документом «Техническое задание» (полезно: потом его же читаешь get_doc).
+    в проект документом «Техническое задание» (полезно: потом его же читаешь get_doc);
+    client — заказчик: имя существующего клиента или нового (карточка заведётся сама).
 
     ВАЖНО: сначала покажи человеку предпросмотр (get_project_template) и дождись
     подтверждения — инструмент сразу создаёт проект и задачи.
@@ -621,6 +680,14 @@ def create_project_from_template(
             for item in raw_members or []:
                 user = tasks_svc.resolve_user(db, item.get("user") or item.get("user_id"))
                 members.append(MemberRoleIn(user_id=user.id, role=item.get("role", "member")))
+            client_id = None
+            if client:
+                from app.services import clients as clients_svc
+
+                try:
+                    client_id = clients_svc.resolve_client(db, principal, client).id
+                except Exception:
+                    client_id = None  # такого нет — создадим по имени ниже
             data = ApplyTemplateIn(
                 key=key,
                 name=name,
@@ -631,6 +698,8 @@ def create_project_from_template(
                 with_tasks=with_tasks,
                 with_resources=with_resources,
                 brief=brief,
+                client_id=client_id,
+                client_name=None if client_id else client,
             )
             res = tpl_svc.apply_template(db, principal, tpl, data)
         except Exception as exc:

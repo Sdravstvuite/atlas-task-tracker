@@ -187,8 +187,30 @@ def apply_template(
     body = body_of(tpl)
     mode = data.mode or ProjectMode(tpl.mode)
 
+    # заказчик: берём существующего или заводим карточку по имени прямо здесь —
+    # в потоке «прилетело ТЗ» новый клиент появляется вместе с первым его сайтом
+    client_id = data.client_id
+    if client_id is None and data.client_name and data.client_name.strip():
+        from app.schemas.client import ClientCreate
+        from app.services import clients as clients_svc
+
+        name = data.client_name.strip()
+        existing = clients_svc.find_by_name(db, name)
+        client_id = (
+            existing.id
+            if existing
+            else clients_svc.create_client(db, principal.user.id, ClientCreate(name=name)).id
+        )
+
     project = projects_svc.create_project(
-        db, ProjectCreate(key=data.key, name=data.name, description=data.description, mode=mode)
+        db,
+        ProjectCreate(
+            key=data.key,
+            name=data.name,
+            description=data.description,
+            mode=mode,
+            client_id=client_id,
+        ),
     )
     # свои колонки шаблона заменяют дефолтные (задач ещё нет — замена безопасна)
     if body.statuses:
@@ -305,6 +327,7 @@ def apply_template(
     return {
         "project_id": project.id,
         "project_key": project.key,
+        "client_id": client_id,
         "task_refs": task_refs,
         "resources": resources,
         "brief_doc_id": brief_doc_id,

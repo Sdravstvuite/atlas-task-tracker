@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { useNavigate, useOutletContext } from "react-router-dom";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../api/client";
 import { useAuth } from "../../auth/AuthContext";
-import type { Project } from "../../api/types";
+import type { Client, Project } from "../../api/types";
 
 export default function SettingsTab() {
   const project = useOutletContext<Project>();
@@ -18,6 +18,21 @@ export default function SettingsTab() {
     qc.invalidateQueries({ queryKey: ["projects"] });
     qc.invalidateQueries({ queryKey: ["project", project.key] });
   };
+
+  const { data: clients } = useQuery({
+    queryKey: ["clients"],
+    queryFn: () => api<Client[]>("/clients"),
+  });
+
+  const setClient = useMutation({
+    // -1 снимает заказчика: проект становится внутренним
+    mutationFn: (client_id: number) =>
+      api(`/projects/${project.id}`, { method: "PATCH", body: { client_id } }),
+    onSuccess: () => {
+      refresh();
+      qc.invalidateQueries({ queryKey: ["clients"] });
+    },
+  });
 
   const setMode = useMutation({
     mutationFn: (mode: "simple" | "pro") =>
@@ -76,6 +91,26 @@ export default function SettingsTab() {
                   >
                     переключить на {project.mode === "pro" ? "простой" : "профессиональный"}
                   </button>
+                )}
+              </td>
+            </tr>
+            <tr>
+              <td className="muted">Заказчик</td>
+              <td>
+                {isAdmin ? (
+                  <select
+                    value={project.client_id ? String(project.client_id) : ""}
+                    onChange={(e) => setClient.mutate(Number(e.target.value || -1))}
+                  >
+                    <option value="">— внутренний проект —</option>
+                    {(clients ?? []).map((c) => (
+                      <option key={c.id} value={String(c.id)}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  (clients ?? []).find((c) => c.id === project.client_id)?.name || "—"
                 )}
               </td>
             </tr>

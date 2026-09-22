@@ -41,6 +41,10 @@ class Project(Base):
         default=ProjectMode.simple,
         server_default="simple",
     )
+    # заказчик проекта; None — внутренний проект студии
+    client_id: Mapped[int | None] = mapped_column(
+        ForeignKey("clients.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     # завершённый/замороженный проект: прячется из списков, данные остаются
     is_archived: Mapped[bool] = mapped_column(default=False, server_default="false")
     # счётчик номеров задач в проекте (ATL-1, ATL-2, ...)

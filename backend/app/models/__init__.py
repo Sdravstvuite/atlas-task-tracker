@@ -2,6 +2,7 @@
 
 from app.models.activity import Activity, ActivityKind
 from app.models.attachment import Attachment
+from app.models.client import Client
 from app.models.comment import Comment
 from app.models.doc import Doc, DocLink
 from app.models.milestone import Milestone
@@ -37,6 +38,7 @@ __all__ = [
     "TokenScope",
     "Project",
     "ProjectMember",
+    "Client",
     "ProjectMode",
     "ProjectRole",
     "ProjectTemplate",

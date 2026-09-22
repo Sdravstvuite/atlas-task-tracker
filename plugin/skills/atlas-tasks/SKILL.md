@@ -27,7 +27,8 @@ MCP-сервер `atlas-tasks` даёт инструменты только дл
 
 Чтение: `whoami`, `list_projects`, `list_tasks`, `get_task`, `get_subtree`,
 `find_my_blocking_tasks`, `get_task_activity`, `list_milestones`,
-`list_docs`, `get_doc`, `search_docs`, `list_project_templates`, `get_project_template`.
+`list_docs`, `get_doc`, `search_docs`, `list_project_templates`, `get_project_template`,
+`list_clients`, `get_client`.
 Изменение: `create_task`, **`create_task_tree`**, `update_task`, `move_task`, `assign_task`,
 `add_dependency`, `add_relation`, `add_comment`, `create_milestone`,
 **`create_project_from_template`**.
@@ -74,12 +75,26 @@ MCP-сервер `atlas-tasks` даёт инструменты только дл
      `[{"user": "Петя", "role": "developer"}, {"user": "Аня", "role": "designer"}]`
      (роли: manager / designer / developer / content / member);
    - `brief` — **передай сюда текст ТЗ целиком**: он сохранится документом
-     «Техническое задание» в проекте, и потом его можно перечитать через `get_doc`.
+     «Техническое задание» в проекте, и потом его можно перечитать через `get_doc`;
+   - `client` — имя заказчика. Если такой клиент уже есть, сайт привяжется к нему,
+     если нет — карточка заведётся сама. Сомневаешься в написании — сверься
+     с `list_clients`, чтобы не создать дубль («Колосок» и «Пекарня Колосок»).
 4. Отчитайся: ключ проекта, сколько задач, какие полки под доступы заведены.
    **Логины и пароли в них вписывает человек** — у тебя доступа к секретам нет и не будет.
 5. Если в ТЗ есть пункты сверх шаблона — добавь их отдельно `create_task_tree`.
 
 Нужен токен **admin**: создание проектов personal-токену запрещено.
+
+## Сценарий 0в — вопросы про заказчика
+
+«Что у нас по Колоску?», «сколько сайтов у этого клиента», «какие задачи горят у клиента X».
+
+1. `list_clients` — обзор: у кого сколько сайтов, задач в работе и просрочек.
+2. `get_client(имя)` — контакты заказчика и все его проекты с прогрессом.
+3. Дальше по конкретному проекту: `list_tasks(project=KEY, only_open=true)`.
+
+Контакты клиента несекретны, но пароли к его хостингу и админке лежат в модуле
+доступов — их ты не видишь и запрашивать не пытайся.
 
 ## Сценарий 1 — «сделай мои задачи, что скоро помешают коллеге»
 

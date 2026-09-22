@@ -23,6 +23,7 @@ _ENSURE_COLUMNS = [
     "ALTER TABLE projects ADD COLUMN IF NOT EXISTS mode VARCHAR(16) DEFAULT 'simple'",
     "ALTER TABLE project_members ADD COLUMN IF NOT EXISTS role VARCHAR(16) DEFAULT 'member'",
     "ALTER TABLE projects ADD COLUMN IF NOT EXISTS is_archived BOOLEAN DEFAULT FALSE",
+    "ALTER TABLE projects ADD COLUMN IF NOT EXISTS client_id INTEGER REFERENCES clients(id) ON DELETE SET NULL",
 ]
 
 # DDL, который нельзя выразить через create_all (генерируемые колонки/индексы)

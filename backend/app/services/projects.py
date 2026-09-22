@@ -114,7 +114,13 @@ def resolve_status(db: Session, project_id: int, name_or_id: str | int) -> Statu
 def create_project(db: Session, data: ProjectCreate) -> Project:
     if db.scalar(select(Project).where(Project.key == data.key.upper())):
         raise HTTPException(status.HTTP_409_CONFLICT, "Проект с таким ключом уже есть")
-    project = Project(key=data.key.upper(), name=data.name, description=data.description, mode=data.mode)
+    project = Project(
+        key=data.key.upper(),
+        name=data.name,
+        description=data.description,
+        mode=data.mode,
+        client_id=data.client_id,
+    )
     columns = SIMPLE_STATUSES if data.mode == ProjectMode.simple else PRO_STATUSES
     for name, order, is_done in columns:
         project.statuses.append(Status(name=name, order=order, is_done=is_done))
@@ -133,6 +139,8 @@ def update_project(db: Session, project_id: int, data: ProjectUpdate) -> Project
         project.mode = data.mode  # переключение режима не трогает данные, только UI-профиль
     if data.is_archived is not None:
         project.is_archived = data.is_archived
+    if data.client_id is not None:
+        project.client_id = None if data.client_id < 0 else data.client_id
     db.flush()
     return project
 

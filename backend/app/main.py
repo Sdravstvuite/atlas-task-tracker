@@ -30,6 +30,7 @@ app.include_router(tokens.router, prefix="/api")
 try:
     from app.api import (  # noqa: E402
         attachments,
+        clients,
         comments,
         docs,
         milestones,
@@ -47,6 +48,7 @@ try:
     app.include_router(notifications.router, prefix="/api")
     app.include_router(docs.router, prefix="/api")
     app.include_router(templates.router, prefix="/api")
+    app.include_router(clients.router, prefix="/api")
 except ImportError:
     pass
 

@@ -463,3 +463,11 @@ input[type="checkbox"], input[type="radio"] { width: auto; margin: 0; }
 .chip.tiny.warn { border-color: var(--warn); color: var(--warn); }
 
 .tpl-res-notes { margin-top: 6px; }
+
+/* ---- Клиенты ---- */
+.client-layout { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+.client-project { padding: 8px 0; border-bottom: 1px solid var(--border); }
+.client-project:last-of-type { border-bottom: none; }
+.client-res { padding: 6px 0; border-bottom: 1px solid var(--border); }
+.client-res:last-child { border-bottom: none; }
+@media (max-width: 1100px) { .client-layout { grid-template-columns: 1fr; } }

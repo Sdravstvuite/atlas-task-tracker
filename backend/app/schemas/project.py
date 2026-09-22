@@ -21,6 +21,7 @@ class ProjectCreate(BaseModel):
     name: str
     description: str = ""
     mode: ProjectMode = ProjectMode.simple
+    client_id: int | None = None
 
 
 class ProjectUpdate(BaseModel):
@@ -28,6 +29,8 @@ class ProjectUpdate(BaseModel):
     description: str | None = None
     mode: ProjectMode | None = None
     is_archived: bool | None = None
+    # «-1» снимает заказчика (проект стал внутренним)
+    client_id: int | None = None
 
 
 class ProjectOut(BaseModel):
@@ -37,6 +40,7 @@ class ProjectOut(BaseModel):
     description: str
     mode: ProjectMode
     is_archived: bool
+    client_id: int | None
     created_at: datetime
     statuses: list[StatusOut]
 

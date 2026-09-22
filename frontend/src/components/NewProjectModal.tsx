@@ -6,6 +6,7 @@ import { useAuth } from "../auth/AuthContext";
 import {
   PROJECT_ROLE_LABELS,
   type ApplyTemplateResult,
+  type Client,
   type Project,
   type ProjectRole,
   type ProjectTemplate,
@@ -37,8 +38,17 @@ function today(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
-/** Мастер «прилетело ТЗ → развернули проект»: шаблон + команда + старт. */
-export default function NewProjectModal({ onClose }: { onClose: () => void }) {
+/** Мастер «прилетело ТЗ → развернули проект»: заказчик + шаблон + команда + старт. */
+export default function NewProjectModal({
+  onClose,
+  clientId: fixedClientId,
+  clientName: fixedClientName,
+}: {
+  onClose: () => void;
+  /** заданы, когда мастер открыт из карточки клиента — выбор заказчика тогда не нужен */
+  clientId?: number;
+  clientName?: string;
+}) {
   const { user } = useAuth();
   const qc = useQueryClient();
   const navigate = useNavigate();
@@ -50,6 +60,11 @@ export default function NewProjectModal({ onClose }: { onClose: () => void }) {
   const { data: users } = useQuery({
     queryKey: ["users"],
     queryFn: () => api<User[]>("/users"),
+  });
+  const { data: clients } = useQuery({
+    queryKey: ["clients"],
+    queryFn: () => api<Client[]>("/clients"),
+    enabled: fixedClientId === undefined,
   });
 
   const [templateId, setTemplateId] = useState<number | "blank" | null>(null);
@@ -63,6 +78,9 @@ export default function NewProjectModal({ onClose }: { onClose: () => void }) {
   const [roles, setRoles] = useState<Record<number, ProjectRole | "">>({});
   const [showTasks, setShowTasks] = useState(false);
   const [brief, setBrief] = useState("");
+  // "" — без заказчика, "new" — завести карточку по имени, иначе id существующего
+  const [clientChoice, setClientChoice] = useState<string>("");
+  const [newClientName, setNewClientName] = useState("");
   const [error, setError] = useState("");
 
   // первый шаблон выбирается сам — чаще всего он и нужен
@@ -95,6 +113,8 @@ export default function NewProjectModal({ onClose }: { onClose: () => void }) {
             start_date: startDate || null,
             members,
             brief: brief.trim() || null,
+            client_id: fixedClientId ?? (clientChoice && clientChoice !== "new" ? Number(clientChoice) : null),
+            client_name: !fixedClientId && clientChoice === "new" ? newClientName.trim() || null : null,
             with_tasks: withTasks,
             with_resources: withResources,
           },
@@ -102,7 +122,14 @@ export default function NewProjectModal({ onClose }: { onClose: () => void }) {
       }
       const project = await api<Project>("/projects", {
         method: "POST",
-        body: { key, name, description, mode: "simple" },
+        body: {
+          key,
+          name,
+          description,
+          mode: "simple",
+          client_id:
+            fixedClientId ?? (clientChoice && clientChoice !== "new" ? Number(clientChoice) : null),
+        },
       });
       for (const m of members) {
         await api(`/projects/${project.id}/members`, { method: "POST", body: m });
@@ -111,13 +138,17 @@ export default function NewProjectModal({ onClose }: { onClose: () => void }) {
     },
     onSuccess: (res) => {
       qc.invalidateQueries({ queryKey: ["projects"] });
+      qc.invalidateQueries({ queryKey: ["clients"] });
+      qc.invalidateQueries({ queryKey: ["client-projects"] });
       onClose();
       navigate(`/projects/${res.project_key}`);
     },
     onError: (e: Error) => setError(e.message),
   });
 
-  const canSubmit = name.trim().length > 1 && /^[A-Z0-9]{2,16}$/.test(key) && !create.isPending;
+  const clientReady = clientChoice !== "new" || newClientName.trim().length > 1;
+  const canSubmit =
+    name.trim().length > 1 && /^[A-Z0-9]{2,16}$/.test(key) && clientReady && !create.isPending;
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
@@ -151,6 +182,37 @@ export default function NewProjectModal({ onClose }: { onClose: () => void }) {
             <div className="muted small">Только доска с колонками, без задач.</div>
           </button>
         </div>
+
+        {fixedClientId !== undefined ? (
+          <div className="muted small" style={{ marginTop: 8 }}>
+            Заказчик: <b>{fixedClientName}</b>
+          </div>
+        ) : (
+          <div className="row gap" style={{ marginTop: 10 }}>
+            <label style={{ margin: 0 }}>
+              Заказчик
+              <select value={clientChoice} onChange={(e) => setClientChoice(e.target.value)}>
+                <option value="">— внутренний проект —</option>
+                {(clients ?? []).map((c) => (
+                  <option key={c.id} value={String(c.id)}>
+                    {c.name}
+                  </option>
+                ))}
+                <option value="new">+ новый клиент…</option>
+              </select>
+            </label>
+            {clientChoice === "new" && (
+              <label className="grow" style={{ margin: 0 }}>
+                Название клиента
+                <input
+                  value={newClientName}
+                  placeholder="Пекарня «Колосок»"
+                  onChange={(e) => setNewClientName(e.target.value)}
+                />
+              </label>
+            )}
+          </div>
+        )}
 
         <div className="form-grid">
           <label>
