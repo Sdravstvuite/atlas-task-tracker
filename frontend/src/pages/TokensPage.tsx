@@ -30,7 +30,7 @@ export default function TokensPage() {
     <div className="card">
       <h2>API-токены для ИИ</h2>
       <p className="muted small">
-        Токеном подключается плагин Claude Code. personal — доступ только к вашим задачам;
+        Токеном подключается любой MCP-клиент (ИИ-ассистент, скрипт). personal — доступ только к вашим задачам;
         admin (только для админов) — ко всем. Доступа к модулю доступов у токенов нет.
       </p>
 

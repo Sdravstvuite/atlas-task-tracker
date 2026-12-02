@@ -1,96 +1,147 @@
-# Atlas — командный таск-трекер с модулем доступов и AI-слоем
+<div align="center">
 
-Таск-трекер для команд, удобный для работы ИИ. Три домена с жёсткой границей
-безопасности:
+# Atlas
 
-1. **Задачи** — проекты, статусы (колонки доски), задачи и **граф зависимостей**
-   («задача A блокирует задачу B»).
-2. **Модуль доступов (Vault)** — централизованное зашифрованное хранилище серверов,
-   доменов, хостинг-аккаунтов, людей (и их ТГ-аккаунтов). Один ресурс переиспользуется
-   разными проектами; доступ per-user настраивает администрация.
-3. **AI-слой (MCP)** — Claude Code подключается плагином с токеном и работает **только
-   с задачами**. К секретам Vault у ИИ доступа нет.
+**Self-hosted таск-трекер для веб-студий: задачи, доступы и документация в одном месте**
 
-## Ключевой принцип безопасности
+![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
+![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=black)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-2496ED?logo=docker&logoColor=white)
 
-- **Vault и MCP — непересекающиеся множества.** API-токен (ИИ) авторизует только
-  task-домен. Любой запрос к Vault требует **веб-сессии человека** и отвергает
-  API-токен (403). Граница проходит на уровне зависимости аутентификации
-  (`require_session` vs `require_auth` в [backend/app/core/deps.py](backend/app/core/deps.py)).
-- **Defense-in-depth:** MCP-процесс в `docker-compose.yml` даже не получает
-  `VAULT_MASTER_KEY` — расшифровать секреты он физически не может.
-- **Scope токена:** `personal` — ИИ меняет только свои задачи; `admin` — все.
+</div>
+
+---
+
+Пришло ТЗ на новый сайт — за минуту разворачиваете проект по шаблону: задачи
+распределены по ролям со сроками, под доступы к хостингу и админке заведены
+«полки», клиент привязан. Всё, что нужно команде, — в одном окне.
+
+## Возможности
+
+| Модуль | Что умеет |
+|--------|-----------|
+| 📋 **Задачи** | Канбан с drag-and-drop, список, таблица, календарь, Гант. Иерархия эпик → задача → подзадача, зависимости, связи, метки, вехи, оценки |
+| 🧩 **Шаблоны проектов** | «ТЗ → проект за минуту»: колонки, задачи по ролям с относительными сроками, полки под доступы. Встроенные шаблоны и редактор |
+| 👥 **Клиенты** | Карточка заказчика с контактами, все его сайты, прогресс и доступы на одной странице |
+| 🔐 **Vault** | Зашифрованное хранилище логинов и паролей (AES-256-GCM). Доступ по персональным грантам и ролям в проекте |
+| 📝 **Документация** | Markdown-вики с деревом и полнотекстовым поиском, ссылки `[[task:]]` и `[[vault:]]` |
+| 🔔 **Коллаборация** | Комментарии, @упоминания, уведомления, история изменений |
+| 🤖 **MCP API** | Управление задачами из ИИ-ассистента по токену — без доступа к секретам |
+
+### Два режима проекта
+
+| | Simple | Pro |
+|---|:---:|:---:|
+| Канбан, исполнители, сроки, метки | ✅ | ✅ |
+| Эпики и подзадачи | — | ✅ |
+| Вехи и story points | — | ✅ |
+| Зависимости и связи | — | ✅ |
+| Таблица и Гант | — | ✅ |
+
+Режим переключается в настройках проекта в любой момент, данные не теряются.
+
+## Безопасность
+
+- **Vault изолирован от API-токенов.** Эндпоинты хранилища принимают только веб-сессию
+  человека и отвечают `403` на любой API-токен.
+- **MCP-процесс не получает мастер-ключ** — расшифровать секреты он не может физически.
+- **Envelope-шифрование:** каждый секрет шифруется своим ключом, ключи — мастер-ключом из окружения.
+- **Scope токенов:** `personal` — только свои задачи, `admin` — все.
 
 ## Стек
 
-- Backend: **FastAPI + SQLAlchemy 2.0 + PostgreSQL** (синхронный, для надёжности
-  self-hosted; на этом масштабе async не нужен).
-- Секреты Vault: **envelope-шифрование** (AES-256-GCM, master-ключ из env),
-  [backend/app/core/crypto.py](backend/app/core/crypto.py).
-- AI: **MCP-сервер** (streamable-HTTP, Bearer=токен), [backend/app/mcp/server.py](backend/app/mcp/server.py).
-- Frontend: **React + Vite + TypeScript** (kanban с drag-drop), каталог `frontend/`.
-- Плагин Claude Code: каталог `plugin/`.
+| Слой | Технологии |
+|------|------------|
+| Backend | FastAPI, SQLAlchemy 2.0, PostgreSQL 16, Pydantic |
+| Frontend | React 18, Vite, TypeScript, React Query, Pragmatic drag-and-drop |
+| Безопасность | JWT, bcrypt, cryptography (AES-256-GCM) |
+| Интеграции | MCP-сервер (streamable HTTP) |
+| Инфраструктура | Docker Compose |
 
-## Быстрый старт (Docker)
+## Быстрый старт
 
 ```bash
-# сгенерировать master-ключ Vault
-docker run --rm python:3.12-slim sh -c "pip -q install cryptography && python -c \"import base64,os;print(base64.urlsafe_b64encode(os.urandom(32)).decode())\""
+git clone https://github.com/Sdravstvuite/atlas-task-tracker.git
+cd atlas-task-tracker
 
-export VAULT_MASTER_KEY="<вставьте ключ>"
+# мастер-ключ Vault и секрет JWT
+export VAULT_MASTER_KEY="$(python3 -c 'import base64,os;print(base64.urlsafe_b64encode(os.urandom(32)).decode())')"
 export JWT_SECRET="$(openssl rand -hex 32)"
+
 docker compose up --build
 ```
 
-- Web: http://localhost:5173 (демо-логин `admin@example.com` / `admin12345`)
-- API: http://localhost:8000 (docs: `/docs`)
-- MCP: http://localhost:8100/mcp
+| Сервис | Адрес |
+|--------|-------|
+| Веб-интерфейс | http://localhost:5173 |
+| REST API | http://localhost:8000 (Swagger: `/docs`) |
+| MCP | http://localhost:8100/mcp |
 
-При старте backend прогоняет `initdb` + `seed` — создаётся демо-команда
-(Павел-админ, Петя, Аня), проект `ATL` и задачи с зависимостями, и печатается
-personal-токен Павла (см. логи контейнера `backend`).
+При первом запуске создаются демо-данные. Вход: `admin@example.com` / `admin12345`.
 
-## Локальный запуск (без Docker)
+> [!WARNING]
+> Демо-пароли и значения по умолчанию в `docker-compose.yml` подходят только для
+> локального запуска. Перед деплоем задайте свои `ADMIN_PASSWORD`, `JWT_SECRET`
+> и пароль PostgreSQL.
+
+<details>
+<summary><b>Запуск без Docker</b></summary>
 
 ```bash
-# --- backend ---
+# backend
 cd backend
-python -m venv .venv && . .venv/Scripts/activate   # Windows; на *nix: source .venv/bin/activate
+python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env
-python -m app.core.crypto keygen                    # ключ -> в .env VAULT_MASTER_KEY
-# (по умолчанию .env указывает на Postgres; для быстрой пробы можно
-#  DATABASE_URL=sqlite+pysqlite:///./atlas_dev.db)
+python -m app.core.crypto keygen       # ключ → VAULT_MASTER_KEY в .env
 python -m app.initdb && python -m app.seed
-uvicorn app.main:app --reload --port 8000           # API
-python -m app.mcp.server                            # MCP (в отдельном терминале), порт 8765
+uvicorn app.main:app --reload --port 8000
+python -m app.mcp.server               # MCP, в отдельном терминале
 
-# --- frontend ---
+# frontend
 cd ../frontend
 npm install
 VITE_API_BASE=http://localhost:8000/api npm run dev
 ```
 
-## Структура
+</details>
+
+## MCP API
+
+Atlas предоставляет MCP-сервер, через который ИИ-ассистент работает с задачами:
+разбирает ТЗ или транскрипт встречи в задачи, разворачивает проекты по шаблону,
+находит задачи, блокирующие коллег. Подключение — в [`plugin/`](plugin/README.md).
+
+| Группа | Инструменты |
+|--------|-------------|
+| Чтение | `whoami` `list_projects` `list_tasks` `get_task` `get_subtree` `find_my_blocking_tasks` `get_task_activity` `list_milestones` |
+| Изменение | `create_task` `create_task_tree` `update_task` `move_task` `assign_task` `add_dependency` `add_relation` `add_comment` `create_milestone` |
+| Документы | `list_docs` `get_doc` `search_docs` |
+| Проекты и клиенты | `list_project_templates` `get_project_template` `create_project_from_template` `list_clients` `get_client` |
+
+Ответы сжаты (одна задача — одна строка), фильтрация и обход графа зависимостей
+выполняются на стороне сервера.
+
+## Структура проекта
 
 ```
 backend/app/
-  core/       config, db, security (JWT+пароли), crypto (envelope), deps (граница)
-  models/     users, tokens, projects, statuses, tasks, dependencies, vault
-  services/   бизнес-логика: users, tokens, projects, tasks, vault, serialize
-  api/        REST: auth, users, tokens, projects, tasks, vault, access
-  mcp/        MCP-сервер + инструменты для ИИ (только задачи)
-frontend/src/ React SPA: login, доска, карточка, настройки проекта, vault, токены, админка
-plugin/       Плагин Claude Code: manifest, .mcp.json, skill
+├── core/        конфиг, БД, JWT, шифрование, зависимости авторизации
+├── models/      SQLAlchemy-модели
+├── schemas/     Pydantic-схемы
+├── services/    бизнес-логика
+├── api/         REST-роутеры
+└── mcp/         MCP-сервер
+frontend/src/
+├── pages/       страницы приложения
+├── components/  канбан, карточка задачи, представления
+└── api/         клиент REST API
+plugin/          конфиг MCP-подключения
+docs/            дорожная карта
 ```
-
-## Оптимизация токенов ИИ
-
-- Целевые инструменты со server-side фильтрацией: `list_tasks` (фильтры),
-  `find_my_blocking_tasks` (граф считается в SQL, возвращается минимум).
-- Компактная сериализация: одна задача = одна строка
-  ([backend/app/services/serialize.py](backend/app/services/serialize.py)), короткие
-  `KEY-NUMBER` ID, агрегаты (кол-во блокировок) в SQL, `get_task` — точечно.
 
 ## Тесты
 
@@ -98,15 +149,9 @@ plugin/       Плагин Claude Code: manifest, .mcp.json, skill
 cd backend && pytest -q
 ```
 
-Покрывают: сценарий Пети (`find_my_blocking_tasks`), матрицу прав (personal не
-двигает чужие задачи), MCP-инструменты, и **границу безопасности** (API-токен → 403
-в Vault; шифрование round-trip; доступ к секретам только по грантам).
+Покрывают права доступа, границу безопасности Vault, шифрование, MCP-инструменты,
+шаблоны и клиентов.
 
-## Проверка сценариев ИИ
+## Дорожная карта
 
-1. **Блокирующие задачи коллеги.** С personal-токеном Павла:
-   `find_my_blocking_tasks("Петя")` → вернёт `ATL-1`, `ATL-2`. `move_task("ATL-1","Done")`
-   работает; попытка тронуть чужую задачу → отказ.
-2. **Транскрибация встречи.** Дайте Claude текст встречи и токен — задачи создаются/
-   двигаются в рамках прав токена (personal — только свои, admin — любые).
-3. **Граница.** Тем же токеном дёрните `/api/vault/resources` → `403`.
+План развития и статус фаз — в [docs/ROADMAP.md](docs/ROADMAP.md).

@@ -13,9 +13,5 @@
 .vscode/
 .idea/
 
-# Repowise index
-.repowise/
-**/.repowise/
-
 # загруженные вложения (том Docker; локально появляются при тестах)
 backend/attachments/
