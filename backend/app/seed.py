@@ -62,6 +62,10 @@ def seed() -> None:
         admin_password = os.getenv("ADMIN_PASSWORD", "admin12345")
 
         pavel = _user(db, admin_email, admin_name, UserRole.admin, admin_password)
+        if os.getenv("SEED_DEMO", "1") != "1":
+            db.commit()
+            print(f"Администратор: {admin_email}. Демо-данные отключены (SEED_DEMO=0).")
+            return
         petya = _user(db, "petya@example.com", "Петя")
         anya = _user(db, "anya@example.com", "Аня")
 
