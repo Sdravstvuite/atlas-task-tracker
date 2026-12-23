@@ -720,6 +720,11 @@ def create_project_from_template(
         return "\n".join(lines)
 
 
+from app.mcp.admin_tools import register_admin_tools
+
+register_admin_tools(mcp)
+
+
 # --- ASGI middleware: Bearer -> ContextVar ----------------------------------
 def _with_bearer(app):
     async def wrapper(scope, receive, send):
